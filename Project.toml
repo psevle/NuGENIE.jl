@@ -1,7 +1,7 @@
 name = "NuGENIE"
 uuid = "6e62068b-170f-4534-a63b-58b738563b88"
-version = "0.1.0"
-authors = ["psevle <per.myhr@uclouvain.be>"]
+version = "0.0.1"
+authors = ["Per Arne Sevle Myhr <per.myhr@uclouvain.be>"]
 
 
 [compat]

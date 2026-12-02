@@ -2,10 +2,10 @@
 
 NuGENIE.jl - a Julia front end for the [GENIE](https://github.com/GENIE-MC/Generator) neutrino event generator.
 
-> **Status:** early development, not yet usabel
+> **Status:** early development, not yet usable
 
 ## Goals
-- Read GENIE coross-section splines and event files in pure Julia
+- Read GENIE cross-section splines and event files in pure Julia
 - Run GENIE (`gmkspl`, `gevgen`, `gntpc`) from typed, reproducible Julia configurations
 - Analyse events: kinematics, topologies, rates and plots
 
