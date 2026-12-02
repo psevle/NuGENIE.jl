@@ -1,2 +1,16 @@
 .claude/
 CLAUDE.md
+
+# Julia
+Manifest.toml
+Manifest-v*.toml
+
+# Generated docs
+/docs/build/
+
+# Local GENIE outputs
+/output/
+
+# macOS
+.DS_Store
+
