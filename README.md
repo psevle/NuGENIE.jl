@@ -1,5 +1,5 @@
 # NuGENIE.jl
-[![CI](https://github.com/<user>/NuGENIE.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/<user>/NuGENIE.jl/actions/workflows/CI.yml)
+[![CI](https://github.com/psevle/NuGENIE.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/psevle/NuGENIE.jl/actions/workflows/CI.yml)
 
 NuGENIE.jl - a Julia front end for the [GENIE](https://github.com/GENIE-MC/Generator) neutrino event generator.
 
