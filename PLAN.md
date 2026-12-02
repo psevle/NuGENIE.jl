@@ -1,4 +1,4 @@
-# GENIEInterface.jl — Project Plan
+# NuGENIE.jl — Project Plan
 
 A Julia front end for the [GENIE](https://github.com/GENIE-MC/Generator) neutrino event generator.
 
@@ -42,7 +42,7 @@ Claude:
 
 The author writes everything else: source, tests, `Project.toml`, CI, Dockerfiles, scripts.
 
-The rule is also recorded in `CLAUDE.md`, so every Claude session in this repo follows it.
+The rule is also recorded in `CLAUDE.md`, which is kept local and git-ignored, so every Claude session in this repo follows it.
 
 **Per-task loop**
 1. Pick the next unchecked task (e.g. `M0.1`).
@@ -55,18 +55,32 @@ The rule is also recorded in `CLAUDE.md`, so every Claude session in this repo f
 
 ## 2. Name
 
-**Chosen:** `GENIEInterface.jl`, used as `using GENIEInterface`.
+**Chosen:** `NuGENIE.jl`, used as `using NuGENIE`. Renamed from `GENIEInterface.jl` on 2026-12-02, before any code existed.
+
+**Why `NuGENIE`**
+- Short and readable.
+- The `Nu` prefix marks it as neutrino software, in line with NuWro, NuHepMC and NuSTEC.
+- It's a unique search term, so it's never confused with the Genie web framework.
+- Small downside: it could be misread as "new GENIE". The README's first line should say plainly that this is a Julia front end for the GENIE neutrino event generator.
 
 **Why not `GENIE.jl`** (checked 2026-12-02):
 - Julia's General registry already has `Genie`, the web framework, plus 17 related `Genie*` packages. Names that differ only by capitalisation count as clashes.
 - The registry would store both packages at `G/Genie` and `G/GENIE`, which are the same folder on macOS and Windows file systems.
 - A GitHub search for "GENIE.jl" returns only web-framework results, so users would struggle to find us.
 
-**Checks:**
-- `GENIEInterface` is unused in the registry, and no GitHub repo has that name.
-- Other unused candidates were `NuGENIE`, `GENIEGenerator` and `GENIETools`.
+**Other candidates considered** (all unused in the registry and on GitHub, 2026-12-02):
+- `GENIEInterface.jl`: descriptive, but long and bland, and some Julia `*Interface` packages contain only trait definitions.
+- `GENIEMC.jl`: matches the upstream `GENIE-MC` GitHub organisation, but the all-caps run is hard to read and "MC" is vague.
+- `GENIEGenerator.jl`: GENIE's own product name, but long, and it sounds like the generator itself rather than a front end.
 
-**Note:** some Julia `*Interface` packages (e.g. ArrayInterface.jl) contain only trait definitions. The first line of the README should say plainly that this package is a front end to the GENIE generator.
+**Rejected**
+- `NuGen`: a neutrino generator called NuGen already exists (IceCube), so it would be confusing.
+- `Lamp.jl`: a GitHub repo of that name already exists, and it's about the Genie.jl web framework.
+- `GenieMC`: only two letters away from `Genie`, so it risks the registry's similarity check and search confusion.
+
+**Reserved:** `NuEvents.jl`, for the later generator-neutral package (NuHepMC reading plus a shared event model; see M4.2).
+
+**Check (2026-12-02):** `NuGENIE` is unused in the General registry, and no GitHub repo has that name.
 
 ---
 
@@ -230,7 +244,7 @@ double genie_xsec(genie_ctx*, int probe, int tgt, int proc, double E);
 This shows the feel of the API only; the author designs the final names and signatures while implementing.
 
 ```julia
-using GENIEInterface
+using NuGENIE
 
 tune = Tune("AR23_20i_00_000")
 ar40 = Nucleus(18, 40)                        # pdgcode(ar40) == 1000180400
@@ -258,20 +272,20 @@ Core data types (sketch):
 Each entry is tagged with the milestone that creates it.
 
 ```
-GENIEInterface.jl/
+NuGENIE.jl/
 ├── Project.toml                   P0  name, uuid, version, deps, compat
 ├── README.md                      P0  first line: "Julia front end for the GENIE neutrino generator"
 ├── LICENSE                        P0
 ├── PLAN.md                        —   this file
-├── CLAUDE.md                      —   working agreement for Claude
-├── .gitignore                     P0  Manifest.toml, docs/build/, .claude/worktrees/, large outputs
+├── CLAUDE.md                      —   working agreement for Claude (local, git-ignored)
+├── .gitignore                     P0  CLAUDE.md, Manifest.toml, docs/build/, .claude/worktrees/, large outputs
 ├── .github/workflows/
 │   ├── CI.yml                     P0  unit tests on push/PR (Linux + macOS)
 │   ├── Docs.yml                   P0  build and deploy docs
 │   ├── Integration.yml            M1  nightly, runs GENIE in the container
 │   └── TagBot.yml, CompatHelper.yml   M2
 ├── src/
-│   ├── GENIEInterface.jl          P0  module: includes and exports
+│   ├── NuGENIE.jl                 P0  module: includes and exports
 │   ├── pdg.jl                     M0  particle and nuclear codes, aliases
 │   ├── targets.jl                 M0  TargetMix, GENIE target strings
 │   ├── units.jl                   M0  unit constants and conversions
@@ -302,8 +316,8 @@ GENIEInterface.jl/
 │   ├── rates.jl                   M2
 │   └── native/                    M3  @ccall bindings to the C shim
 ├── ext/
-│   ├── GENIEInterfaceMakieExt.jl  M2  plot recipes
-│   └── GENIEInterfaceArrowExt.jl  M2  Arrow export
+│   ├── NuGENIEMakieExt.jl         M2  plot recipes
+│   └── NuGENIEArrowExt.jl         M2  Arrow export
 ├── test/
 │   ├── runtests.jl                P0
 │   ├── fixtures/                  P0  tiny real GENIE files + make_fixtures.sh + README.md
@@ -347,14 +361,14 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
   - JuliaHEP (Slack/Discourse): WrapIt, BinaryBuilder, ROOT_jll, and whether the repo could later move to their organisation.
 - [ ] **P0.2 Write the package skeleton by hand.** This teaches what each file does.
   - `Project.toml`: name, `uuid` (from `using UUIDs; uuid4()`), authors, version `0.0.1`, and `[compat]` with `julia = "<minimum version>"`.
-  - `src/GENIEInterface.jl`: an empty `module GENIEInterface … end`.
+  - `src/NuGENIE.jl`: an empty `module NuGENIE … end`.
   - `test/runtests.jl`: a `@testset` that loads the module.
-  - `.gitignore`: `Manifest.toml` (packages don't commit it), `docs/build/`, `.claude/worktrees/`, large GENIE outputs.
+  - `.gitignore`: already lists `CLAUDE.md`; add `Manifest.toml` (packages don't commit it), `docs/build/`, `.claude/worktrees/` and large GENIE outputs.
   - `LICENSE`: MIT is suggested.
   - `README.md`: one-line description, status, and a link to this plan.
-  - Check: `]dev .` and `]test GENIEInterface` both work.
+  - Check: `]dev .` and `]test NuGENIE` both work.
 - [ ] **P0.3 GitHub remote.** Start private and make it public later:
-  `gh repo create GENIEInterface.jl --private --source . --remote origin --push`.
+  `gh repo create NuGENIE.jl --private --source . --remote origin --push`.
 - [ ] **P0.4 CI.** `.github/workflows/CI.yml` runs the tests on Ubuntu and macOS for the minimum supported Julia and the latest release (look at `julia-actions/setup-julia`, `julia-buildpkg` and `julia-runtest`). Add Aqua.jl checks to the tests.
 - [ ] **P0.5 Docs skeleton.**
   - Documenter files: `docs/Project.toml`, `docs/make.jl`, `docs/src/index.md`.
@@ -468,7 +482,7 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
   - A TOML file per run: package version, GENIE version, tune, full commands, seeds, spline hash, host, timing.
   - `readevents(run)` carries this information along.
 - [ ] **M1.8 Integration tests** (`test/integration/`, `.github/workflows/Integration.yml`)
-  - Opt in with an environment variable (e.g. `GENIEINTERFACE_INTEGRATION=1`).
+  - Opt in with an environment variable (e.g. `NUGENIE_INTEGRATION=1`).
   - Run nightly in CI using the container.
 
 **Done when:**
@@ -496,9 +510,9 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
   - Test against the `gst` columns.
 - [ ] **M2.4 Topologies** (`src/events/topology.jl`): CC0π, CC1π±, CC1π⁰, CCNπ, NC0π, with **momentum thresholds as a parameter struct**, because every experiment defines them differently.
 - [ ] **M2.5 Rates and normalisation** (`src/rates.jl`): `rate(flux, σ, target, exposure)`, normalising generated samples to absolute counts, and flux-averaged cross sections.
-- [ ] **M2.6 Plots** (`ext/GENIEInterfaceMakieExt.jl`): FHist.jl histograms, and Makie recipes for σ/E vs E by channel and for kinematic distributions.
+- [ ] **M2.6 Plots** (`ext/NuGENIEMakieExt.jl`): FHist.jl histograms, and Makie recipes for σ/E vs E by channel and for kinematic distributions.
 - [ ] **M2.7 Comparisons:** `compare(runA, runB, var)` for tune-vs-tune studies.
-- [ ] **M2.8 Export** (`ext/GENIEInterfaceArrowExt.jl`): Arrow/Parquet, so Python colleagues can read the output.
+- [ ] **M2.8 Export** (`ext/NuGENIEArrowExt.jl`): Arrow/Parquet, so Python colleagues can read the output.
 - [ ] **M2.9 Tutorials** (Literate.jl, built from the fixtures in CI):
   - cross sections from splines
   - generating and analysing events
@@ -546,8 +560,8 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
 ### M4 — Ecosystem (ongoing → v1.0)
 
 - [ ] **M4.1 GENIE Reweight** (a separate GENIE package): expose the systematic knobs through the shim and return per-event weights for each variation.
-- [ ] **M4.2 NuHepMC:** a reader and writer, probably as a separate generator-agnostic package, so NuWro, NEUT, MARLEY and ACHILLES can be backends behind the same interface.
-- [ ] **M4.3 `GENIE_jll`** via BinaryBuilder/Yggdrasil, Linux first, so `]add GENIEInterface` works with no manual install.
+- [ ] **M4.2 NuHepMC:** a reader and writer, probably as a separate generator-agnostic package (name reserved: `NuEvents.jl`), so NuWro, NEUT, MARLEY and ACHILLES can be backends behind the same interface.
+- [ ] **M4.3 `GENIE_jll`** via BinaryBuilder/Yggdrasil, Linux first, so `]add NuGENIE` works with no manual install.
 - [ ] **M4.4 Geometry:** ROOT/GDML detectors through the `gevgen_fnal`-style drivers, if users ask for it.
 - [ ] **M4.5 JOSS paper** so the package is citable.
 
@@ -593,7 +607,7 @@ Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability c
 
 | # | Decision | Options | Recommendation | Status |
 |---|---|---|---|---|
-| 1 | Name | GENIE.jl / GENIEInterface.jl / NuGENIE.jl / … | GENIEInterface.jl | ✅ decided 2026-12-02 |
+| 1 | Name | GENIE.jl / GENIEInterface.jl / NuGENIE.jl / GENIEMC.jl / GENIEGenerator.jl | NuGENIE.jl | ✅ decided 2026-12-02 (renamed from GENIEInterface.jl the same day) |
 | 2 | GENIE release to pin | latest stable tag vs older | latest stable release tag; never the development branch | open |
 | 3 | Pythia version | 6 vs 8 | whatever the pinned release supports best | open |
 | 4 | Where GENIE runs during development | container / native Mac / lab machine | container first | open |
@@ -649,3 +663,4 @@ Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability c
   - Name chosen (`GENIEInterface.jl`); repository created.
   - Plan written up in detail, with P0 added and basic event types moved into M0.
   - Working agreement recorded: the author writes all the code.
+  - Renamed to `NuGENIE.jl` (folder, plan and `CLAUDE.md`); `CLAUDE.md` is now kept local and git-ignored.
