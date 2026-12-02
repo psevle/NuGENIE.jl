@@ -1,5 +1,6 @@
 # NuGENIE.jl
 [![CI](https://github.com/psevle/NuGENIE.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/psevle/NuGENIE.jl/actions/workflows/CI.yml)
+[![Docs (dev)](https://img.shields.io/badge/docs-dev-blue.svg)](https://psevle.github.io/NuGENIE.jl/dev/)
 
 NuGENIE.jl - a Julia front end for the [GENIE](https://github.com/GENIE-MC/Generator) neutrino event generator.
 
@@ -13,4 +14,4 @@ NuGENIE.jl - a Julia front end for the [GENIE](https://github.com/GENIE-MC/Gener
 See [PLAN.md](PLAN.md) for the design and roadmap
 
 ## Licence
-MIT. See [LICENCE](LICENCE)
+MIT. See [LICENSE](LICENSE)

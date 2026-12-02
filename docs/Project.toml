@@ -1,0 +1,9 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+NuGENIE = "6e62068b-170f-4534-a63b-58b738563b88"
+
+[sources]
+NuGENIE = {path = ".."}
+
+[compat]
+Documenter = "1"
