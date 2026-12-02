@@ -1,7 +1,12 @@
 using NuGENIE
 using Test
+using Aqua
 
 @testset "NuGENIE.jl" begin
+    @testset "Code quality (Aqua.jl)" begin
+        Aqua.test_all(NuGENIE)
+    end
+
     @test NuGENIE isa Module
 
     # One file per topic as the package grows

@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  pull_request:
+  workflow_dispatch:            # adds a "Run workflow" button in the Actions tab
+
+concurrency:                    # cancel outdated runs on the same branch/PR
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  test:
+    name: Julia ${{ matrix.version }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      actions: write            # julia-actions/cache prunes old caches
+      contents: read
+    strategy:
+      fail-fast: false          # let every matrix job finish even if one fails
+      matrix:
+        version: ['lts', '1']   # minimum supported (1.10) and latest release
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: ${{ matrix.version }}
+      - uses: julia-actions/cache@v2          # caches ~/.julia between runs
+      - uses: julia-actions/julia-buildpkg@v1 # instantiate + precompile
+      - uses: julia-actions/julia-runtest@v1  # runs test/runtests.jl

@@ -3,12 +3,14 @@ uuid = "6e62068b-170f-4534-a63b-58b738563b88"
 version = "0.0.1"
 authors = ["Per Arne Sevle Myhr <per.myhr@uclouvain.be>"]
 
-
 [compat]
+Aqua = "0.8.19"
+Test = "1"
 julia = "1.10"
 
 [extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Test"]
+test = ["Aqua", "Test"]
