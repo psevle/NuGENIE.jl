@@ -25,10 +25,10 @@ jobs:
         version: ['lts', '1']   # minimum supported (1.10) and latest release
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
-      - uses: julia-actions/cache@v2          # caches ~/.julia between runs
+      - uses: julia-actions/cache@v3          # caches ~/.julia between runs
       - uses: julia-actions/julia-buildpkg@v1 # instantiate + precompile
       - uses: julia-actions/julia-runtest@v1  # runs test/runtests.jl
