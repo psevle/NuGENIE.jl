@@ -352,14 +352,14 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
 
 **Learning focus:** how a Julia package is put together; `]dev`/`]test`; CI; Documenter; containers.
 
-- [ ] **P0.1 Make contact.**
+- [ ] **P0.1 Make contact.** *Deferred by the author (2026-12-02); revisit before M1.5 (spline downloads) and M2.10 (announcement).*
   - GENIE developers:
     - interest in a Julia front end
     - permission to download precomputed splines programmatically
     - licence terms for redistributing binaries later
     - interest in hosting the C shim upstream
   - JuliaHEP (Slack/Discourse): WrapIt, BinaryBuilder, ROOT_jll, and whether the repo could later move to their organisation.
-- [ ] **P0.2 Write the package skeleton by hand.** This teaches what each file does.
+- [x] **P0.2 Write the package skeleton by hand.** This teaches what each file does. *Done 2026-12-02: `julia = "1.10"` (the LTS); Aqua and Test as test-only dependencies.*
   - `Project.toml`: name, `uuid` (from `using UUIDs; uuid4()`), authors, version `0.0.1`, and `[compat]` with `julia = "<minimum version>"`.
   - `src/NuGENIE.jl`: an empty `module NuGENIE … end`.
   - `test/runtests.jl`: a `@testset` that loads the module.
@@ -367,16 +367,42 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
   - `LICENSE`: MIT is suggested.
   - `README.md`: one-line description, status, and a link to this plan.
   - Check: `]dev .` and `]test NuGENIE` both work.
-- [ ] **P0.3 GitHub remote.** Start private and make it public later:
-  `gh repo create NuGENIE.jl --private --source . --remote origin --push`.
-- [ ] **P0.4 CI.** `.github/workflows/CI.yml` runs the tests on Ubuntu and macOS for the minimum supported Julia and the latest release (look at `julia-actions/setup-julia`, `julia-buildpkg` and `julia-runtest`). Add Aqua.jl checks to the tests.
-- [ ] **P0.5 Docs skeleton.**
+- [x] **P0.3 GitHub remote.** Public from the start:
+  `gh repo create NuGENIE.jl --public --source . --remote origin --push`.
+  *Done 2026-12-02: <https://github.com/psevle/NuGENIE.jl>.*
+- [x] **P0.4 CI.** `.github/workflows/CI.yml` runs the tests on Ubuntu and macOS for the minimum supported Julia and the latest release (look at `julia-actions/setup-julia`, `julia-buildpkg` and `julia-runtest`). Add Aqua.jl checks to the tests.
+  *Done 2026-12-02:*
+  - Matrix `lts`/`1` × `ubuntu-latest`/`macos-latest`.
+  - `actions/checkout@v7`, `setup-julia@v3`, `cache@v3`, `julia-buildpkg@v1`, `julia-runtest@v1`.
+  - `Aqua.test_all` runs in the test suite.
+- [x] **P0.5 Docs skeleton.**
   - Documenter files: `docs/Project.toml`, `docs/make.jl`, `docs/src/index.md`.
   - `.github/workflows/Docs.yml` to build and deploy.
-- [ ] **P0.6 A working GENIE in a container.**
+  - *Done 2026-12-02:*
+    - Live at <https://psevle.github.io/NuGENIE.jl/dev/>, served from the `gh-pages` branch.
+    - Pages: `index.md` plus `api.md` (`@autodocs`).
+    - The docs environment points at the package with `[sources] NuGENIE = {path = ".."}`.
+    - Local preview: `servedocs()` from LiveServer, installed in the default environment.
+    - Later: tagged releases need a `DOCUMENTER_KEY` deploy key so their docs build (see M2.10).
+- [x] **P0.6 A working GENIE in a container.**
   - `containers/Dockerfile`: a pinned GENIE **release tag** (not the development branch), ROOT, Pythia (check which version the release needs), LHAPDF, log4cpp, GSL and libxml2.
   - Build it, then smoke-test `gmkspl`, `gevgen` and `gntpc`.
   - Optional: a native install as well.
+  - *Done 2026-12-03 (`bbfc65d`):*
+    - **Stack:**
+      - GENIE `R-3_08_00` (released 2026-11-07)
+      - ROOT 6.34.00 (`rootproject/root:6.34.00-ubuntu24.04`, with MathMore/GSL)
+      - Pythia 8.318 (built from source; GENIE 3.08 uses Pythia 8 by default and Pythia 6 is off)
+      - LHAPDF 6.5.6 (built from source)
+      - log4cpp 1.1.3 and rsync from apt
+    - **LHAPDF is required, not optional:** GENIE 3.08 doesn't compile without it (upstream issue [#441](https://github.com/GENIE-MC/Generator/issues/441)). No PDF data sets are installed; the standard tunes use the built-in GRV98LO PDF.
+    - **Architecture:** ROOT's Ubuntu binaries are x86_64 only, so the image is `linux/amd64`. On Apple Silicon it runs through Rosetta (Colima with `--vz-rosetta`; pass `--platform linux/amd64`).
+    - **Image:** `nugenie/genie:3.08.00`, 4.77 GB (3.94 GB of it is the ROOT base). First build about 15 min under Rosetta.
+    - **Smoke test:** ν_μ CCQE on ⁴⁰Ar, `AR23_20i_00_000`, `--seed 1234`, 1000 events at 1 GeV. All three formats were produced (`ghep`, `gst`, `gtrac`).
+      - `gmkspl` with 15 knots took about **28 min**: it's single-threaded, the Nieves CCQE model is expensive, and Rosetta adds overhead.
+      - `gevgen` took 45 s.
+    - **Reproducible:** two independent builds and runs gave a byte-identical spline XML and identical events.
+    - Native install: not done. conda-forge has ROOT, Pythia8, log4cpp and LHAPDF for `osx-arm64`, if it's ever needed.
 - [ ] **P0.7 Test fixtures.** Store them in `test/fixtures/`:
   - a tiny spline file (2 channels, ~20 knots)
   - ~1,000-event `gst` and `rootracker` files
@@ -454,6 +480,7 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
   - On macOS, launch programs directly rather than via `/bin/sh`: macOS strips `DYLD_*` variables when going through system binaries.
 - [ ] **M1.3 Backends** (`src/run/backends.jl`)
   - `abstract type AbstractBackend`, with `LocalBackend` and `ContainerBackend(image; runtime=:docker|:apptainer)` (mounts the work folder).
+  - The P0.6 image is `linux/amd64`, so on Apple Silicon `ContainerBackend` must pass `--platform linux/amd64`. With Colima, only folders under `$HOME` can be mounted.
   - `SlurmBackend` comes later.
   - One generic `run!(backend, cmd; workdir)`, with dispatch choosing the implementation.
 - [ ] **M1.4 Configurations** (`src/config.jl`, `src/run/cli.jl`)
@@ -484,6 +511,9 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
 - [ ] **M1.8 Integration tests** (`test/integration/`, `.github/workflows/Integration.yml`)
   - Opt in with an environment variable (e.g. `NUGENIE_INTEGRATION=1`).
   - Run nightly in CI using the container.
+  - Consider publishing the image to `ghcr.io`, so CI pulls it instead of rebuilding it (about 15 min). When CI builds or pulls it:
+    - pin the base image by digest;
+    - check the sha256 of the downloaded tarballs.
 
 **Done when:**
 - An 8-job `generate` reproduces a hand-run `gevgen` with the same seed.
@@ -521,6 +551,7 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
 - [ ] **M2.10 Release v0.1**
   - Set `[compat]` bounds for every dependency.
   - Add TagBot and CompatHelper workflows.
+  - Add a `DOCUMENTER_KEY` deploy key (`DocumenterTools.genkeys`). Tags pushed by TagBot with `GITHUB_TOKEN` don't start other workflows, so without the key the docs for a release are never built.
   - Register by commenting `@JuliaRegistrator register` on GitHub.
   - Announce on JuliaHEP Discourse/Slack and to the GENIE developers.
 
@@ -547,6 +578,7 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
 - [ ] **M3.6 Callback flux:** a `GFluxI` subclass that calls a C function pointer, with a Julia `@cfunction` on the other end.
 - [ ] **M3.7 Event buffers:** flat arrays owned by the caller. No ROOT objects cross into Julia and nothing is allocated per event.
 - [ ] **M3.8 Build:** `deps/genie_c/CMakeLists.txt`, plus a `build_native()` helper or a Preferences.jl path to an already-built library.
+  - Link with `genie-config --libs` **and** `-Wl,--no-as-needed`. Ubuntu 24's linker drops GENIE library dependencies it thinks are unused, but GENIE relies on loading libraries for their side effects (self-registering algorithms). See upstream issue [#570](https://github.com/GENIE-MC/Generator/issues/570).
 - [ ] **M3.9 Julia side** (`src/native/`)
   - `NativeGenerator <: AbstractGenerator` with the iterator protocol (`for ev in Iterators.take(gen, 10_000)`).
   - A guard against using more than one context per process; Distributed.jl workers for parallel runs.
@@ -594,12 +626,21 @@ Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability c
    - ROOT_jll ships Linux libraries only.
    - Develop GENIE runs in a Linux container (or on a lab machine with CVMFS/Spack).
    - The pure-Julia layers run natively on a Mac.
+   - On Apple Silicon the container is `linux/amd64` running through Rosetta, because ROOT's Ubuntu binaries are x86_64 only. That works, but it is slower than native.
 4. **GENIE's native event file** (`NtpMCEventRecord`, which holds a `TClonesArray`) will probably defeat UnROOT. Read `rootracker` or NuHepMC instead.
 5. **NuHepMC is shared by several generators** (GENIE, NuWro, NEUT, ACHILLES, MARLEY). A Julia reader with a common event model is worth more as its own package.
 6. **Units** in the spline XML are unverified. Settle them in M0.4 against `gspl2root`.
 7. **Naming:** settled (§2).
 8. **GENIE version churn:** flags and config layouts change between releases. Pin versions and keep the compatibility table up to date.
 9. **Scope creep.** M3/M4 are optional; a solid M0–M2 is already a success.
+10. **GENIE build quirks (3.08).**
+    - LHAPDF is required even though `configure` lets you disable it ([#441](https://github.com/GENIE-MC/Generator/issues/441)).
+    - On Ubuntu 24, external code that links GENIE's libraries needs `-Wl,--no-as-needed` ([#570](https://github.com/GENIE-MC/Generator/issues/570); see M3.8).
+11. **Spline generation is slow and single-threaded.** 15 knots of Nieves CCQE on ⁴⁰Ar took about 28 min under Rosetta. To keep it manageable:
+    - run one `gmkspl` per (probe, target) in parallel (M1.5);
+    - make free-nucleon splines first;
+    - prefer downloading precomputed splines;
+    - keep test fixtures small.
 
 ---
 
@@ -608,23 +649,23 @@ Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability c
 | # | Decision | Options | Recommendation | Status |
 |---|---|---|---|---|
 | 1 | Name | GENIE.jl / GENIEInterface.jl / NuGENIE.jl / GENIEMC.jl / GENIEGenerator.jl | NuGENIE.jl | ✅ decided 2026-12-02 (renamed from GENIEInterface.jl the same day) |
-| 2 | GENIE release to pin | latest stable tag vs older | latest stable release tag; never the development branch | open |
-| 3 | Pythia version | 6 vs 8 | whatever the pinned release supports best | open |
-| 4 | Where GENIE runs during development | container / native Mac / lab machine | container first | open |
-| 5 | GitHub hosting | personal account → JuliaHEP later | private personal repo now, public later | open |
+| 2 | GENIE release to pin | latest stable tag vs older | latest stable release tag; never the development branch | ✅ decided 2026-12-03: `R-3_08_00` |
+| 3 | Pythia version | 6 vs 8 | whatever the pinned release supports best | ✅ decided 2026-12-03: Pythia 8.318 (GENIE 3.08's default; Pythia 6 is off) |
+| 4 | Where GENIE runs during development | container / native Mac / lab machine | container first | ✅ decided 2026-12-03: Docker container via Colima (amd64 + Rosetta on Apple Silicon) |
+| 5 | GitHub hosting | personal account → JuliaHEP later | public personal repo; JuliaHEP later | ✅ decided 2026-12-02: public at `psevle/NuGENIE.jl` |
 | 6 | First physics test case | target, energy range, tune | pick one you'll use in real work | open |
 | 7 | Units | plain `Float64` + docs / Unitful.jl | plain `Float64` first; consider Unitful at the API edges | open |
-| 8 | Minimum Julia version | current LTS / latest | current LTS | open |
-| 9 | Licence | MIT / other | MIT | open |
+| 8 | Minimum Julia version | current LTS / latest | current LTS | ✅ decided 2026-12-02: 1.10 (LTS); CI tests `lts` and `1` |
+| 9 | Licence | MIT / other | MIT | ✅ decided 2026-12-02: MIT |
 
 ---
 
 ## 13. First steps
 
-1. P0.1: message the GENIE developers and post in JuliaHEP.
-2. P0.2: write the package skeleton by hand (`Project.toml`, module file, `runtests.jl`, `.gitignore`, `LICENSE`, `README.md`).
-3. P0.3–P0.5: GitHub remote, CI and docs.
-4. P0.6–P0.7: container and fixtures.
+1. ~~P0.1: message the GENIE developers and post in JuliaHEP.~~ Deferred.
+2. ~~P0.2: write the package skeleton by hand.~~ Done 2026-12-02.
+3. ~~P0.3–P0.5: GitHub remote, CI and docs.~~ Done 2026-12-02.
+4. ~~P0.6: container.~~ Done 2026-12-03. **Next: P0.7, the fixtures**, then P0.8 (reading).
 5. M0.1: `src/pdg.jl` with its tests.
 
 ---
@@ -664,3 +705,10 @@ Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability c
   - Plan written up in detail, with P0 added and basic event types moved into M0.
   - Working agreement recorded: the author writes all the code.
   - Renamed to `NuGENIE.jl` (folder, plan and `CLAUDE.md`); `CLAUDE.md` is now kept local and git-ignored.
+  - P0.2–P0.5 done: package skeleton, public GitHub repo, CI with Aqua, Documenter site on GitHub Pages. P0.1 deferred.
+  - Decisions 5, 8 and 9 settled (public repo, Julia 1.10 LTS, MIT).
+- **2026-12-03:**
+  - P0.6 done: GENIE 3.08.00 container (ROOT 6.34, Pythia 8.318, LHAPDF 6.5.6), smoke-tested and reproducible.
+  - Decisions 2–4 settled (GENIE `R-3_08_00`, Pythia 8, container via Colima).
+  - Pitfalls 10–11 added (GENIE build quirks #441/#570; slow single-threaded `gmkspl`).
+  - Notes added to M1.3 (`--platform linux/amd64`), M1.8 (publish the image) and M3.8 (`--no-as-needed`).
