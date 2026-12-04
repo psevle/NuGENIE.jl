@@ -1,5 +1,5 @@
 # API reference
 
 ```@autodocs
-Modules = [NuGENIE]
+Modules = [NuGENIE, NuGENIE.Units]
 ```

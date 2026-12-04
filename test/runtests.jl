@@ -13,4 +13,5 @@ using Aqua
     include("test_fixtures.jl")
     include("test_pdg.jl")
     include("test_targets.jl")
+    include("test_units.jl")
 end

@@ -65,7 +65,7 @@ Base.iterate(mix::TargetMix, state...) = iterate(mix.components, state...)
 Base.length(mix::TargetMix) = length(mix.components)
 Base.eltype(::Type{TargetMix}) = Pair{Nucleus,Float64}
 
-# A struct holding a Vector is on `==` to itself by default, so define
+# A struct holding a Vector is only `==` to itself by default, so define
 # equality by content. Whatever is `==` must also have the same hash.
 Base.:(==)(a::TargetMix, b::TargetMix) = a.components == b.components
 Base.hash(mix::TargetMix, h::UInt) = hash(mix.components, hash(:TargetMix, h))
@@ -80,7 +80,7 @@ end
 """
     targetstring(mix::TargetMix) -> String
 
-The mix of GENIE's `-t` format: `code1[weight1],code2[weight2],...`,
+The mix in GENIE's `-t` format: `code1[weight1],code2[weight2],...`,
 or just the code for a single nucleus.
 
 # Examples

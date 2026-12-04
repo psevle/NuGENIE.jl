@@ -11,9 +11,11 @@ module NuGENIE
 # Source files are included here as they are written
 include("pdg.jl")
 include("targets.jl")
+include("Units.jl")
 
 # The public API is exported here, e.g.:
 export Nucleus, pdgcode, isnucleus
 export TargetMix, targetstring, WATER
+export to_1e38cm2, from_1e38cm2
 
 end # module NuGENIE
