@@ -9,7 +9,7 @@
     TargetMix(nucleus => weight, ...; normalize=false)
     TargetMix(nucleus)
 
-A mixture of target nuclei with their **mass fraction**, as used by GENIE's
+A mixture of target nuclei with their **mass fractions**, as used by GENIE's
 `gevgen -t`. Each `nucleus` can be a [`Nucleus`](@ref), a PDG code or a name in
 [`PARTICLE_ALIASES`](@ref). A single nucleus gets weight 1.
 
@@ -23,7 +23,7 @@ See also [`targetstring`](@ref), [`WATER`](@ref).
 # Examples
 ```jldoctest
 julia> TargetMix(:O16 => 0.888, :H1 => 0.112)
-TargetMix(1000010010 => 0.112, 1000060120 => 0.888)
+TargetMix(1000010010 => 0.112, 1000080160 => 0.888)
 
 julia> TargetMix(:C12 => 12, :H1 => 1; normalize = true)   # CH by mass
 TargetMix(1000010010 => 0.07692307692307693, 1000060120 => 0.9230769230769231)
@@ -36,7 +36,7 @@ struct TargetMix
     components::Vector{Pair{Nucleus,Float64}}
 
     function TargetMix(components::Vector{Pair{Nucleus,Float64}}; normalize::Bool=false)
-        isempty(components) && throw(ArgumentError("a target mix needs at leas one nucleus"))
+        isempty(components) && throw(ArgumentError("a target mix needs at least one nucleus"))
         for (nucleus, weight) in components
             isfinite(weight) && weight > 0 || throw(ArgumentError(
                 "weights must be positive and finite, got $weight for $(pdgcode(nucleus))"))
@@ -70,7 +70,7 @@ Base.eltype(::Type{TargetMix}) = Pair{Nucleus,Float64}
 Base.:(==)(a::TargetMix, b::TargetMix) = a.components == b.components
 Base.hash(mix::TargetMix, h::UInt) = hash(mix.components, hash(:TargetMix, h))
 
-# Printed form if valid Julia that rebuilds the mix.
+# Printed form is valid Julia that rebuilds the mix.
 function Base.show(io::IO, mix::TargetMix)
     print(io, "TargetMix(")
     join(io, ("$(pdgcode(n)) => $w" for (n, w) in mix), ", ")
@@ -80,12 +80,12 @@ end
 """
     targetstring(mix::TargetMix) -> String
 
-The mix if GENIE's `-t` format: `code1[weight1],code2[weight2],...`,
+The mix of GENIE's `-t` format: `code1[weight1],code2[weight2],...`,
 or just the code for a single nucleus.
 
 # Examples
 ```jldoctest
-julia> targetstring(TargetMix(:O16 => 0.888, :H1 => 0.122))
+julia> targetstring(TargetMix(:O16 => 0.888, :H1 => 0.112))
 "1000010010[0.112],1000080160[0.888]"
 
 julia> targetstring(TargetMix(:Ar40))
@@ -118,9 +118,9 @@ function Base.parse(::Type{TargetMix}, s::AbstractString)
 end
 
 """
-    Water
+    WATER
 
 H₂O as a [`TargetMix`](@ref) of ¹⁶O and ¹H by mass, from the standard atomic
-weights O = 15.999 anbd H = 1.008: mass fractions 0.8881 and 0.1119.
+weights O = 15.999 and H = 1.008: mass fractions 0.8881 and 0.1119.
 """
 const WATER = TargetMix(:O16 => 15.999, :H1 => 2 * 1.008; normalize = true)
