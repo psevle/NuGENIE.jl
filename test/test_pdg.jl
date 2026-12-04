@@ -69,6 +69,7 @@ using Test
         @test Nucleus(:C12) == Nucleus(6, 12)
         @test Nucleus(:O16) == Nucleus(8, 16)
         @test Nucleus(:Ar40) == Nucleus(18, 40)
+        @test Nucleus(Nucleus(8, 16)) == Nucleus(8, 16) # a Nucleus passes through
         @test pdgcode(1000080160) == 1000080160      # integers pass through
     end
 

@@ -137,3 +137,5 @@ end
 pdgcode(code::Integer) = Int(code)
 
 Nucleus(name::Symbol) = Nucleus(pdgcode(name))
+
+Nucleus(n::Nucleus) = n

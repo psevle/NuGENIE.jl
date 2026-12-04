@@ -12,4 +12,5 @@ using Aqua
     # One file per topic as the package grows
     include("test_fixtures.jl")
     include("test_pdg.jl")
+    include("test_targets.jl")
 end
