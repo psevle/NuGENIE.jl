@@ -1,4 +1,4 @@
-# PDG particle codes, with GENIE's code schema for nuclei
+# PDG particle codes, with GENIE's code scheme for nuclei
 #
 # Nuclei use the 10-digit PDG extension 10LZZZAAAI:
 #   L   = number of strange quarks (hypernuclei)
@@ -40,7 +40,7 @@ struct Nucleus
     # Inner constructor: the only way to create a Nucleus, so every Nucleus is valid.
     function Nucleus(Z::Integer, A::Integer, L::Integer=0, I::Integer=0)
         1 <= A <= 999   || throw(ArgumentError("mass number A must be in 1:999, got A = $A"))
-        0 <= Z <= A     || throw(ArgumentError("charge Z must be in 0:A (A=$A), got Z = $Z"))
+        0 <= Z <= A     || throw(ArgumentError("charge Z must be in 0:A (A = $A), got Z = $Z"))
         0 <= L <= 9     || throw(ArgumentError("strange-quark count L must be in 0:9, got L = $L"))
         0 <= I <= 9     || throw(ArgumentError("isomer level I must be in 0:9, got I = $I"))
         return new(Z, A, L, I)
@@ -60,7 +60,7 @@ end
 """
     isnucleus(code::Integer) -> Bool
 
-Return `true` if `code` is valud nuclear PDG code `10LZZZAAAI`
+Return `true` if `code` is valid nuclear PDG code `10LZZZAAAI`
 (with `A ≥ 1` and `Z ≤ A`), `false` otherwise.
 
 # Examples
