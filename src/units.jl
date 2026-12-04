@@ -1,12 +1,12 @@
 # Units. NuGENIE follows GENIE: numbers are plain Float64 in natural units
-# (ħ = c = 1, energies in GeV). Cross sections in the spline ZML files are in
+# (ħ = c = 1, energies in GeV). Cross sections in the spline XML files are in
 # GeV⁻²; at the user-facing edges NuGENIE shows them in 10⁻³⁸ cm².
 
 """
     NuGENIE.Units
 
 Unit constants in GENIE's natural system (ħ = c = 1, energies in GeV), defined
-exactly as in GENIE's `Framework/Convertions/Units.h`. Multiply by a unit to go
+exactly as in GENIE's `Framework/Conventions/Units.h`. Multiply by a unit to go
 *to* natural units, divide by it to go *from* natural units:
 
 ```julia
