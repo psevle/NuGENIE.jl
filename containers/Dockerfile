@@ -33,7 +33,7 @@ ENV PYTHIA8DATA=/opt/pythia8/share/Pythia8/xmldoc
 ENV LD_LIBRARY_PATH=/opt/pythia8/lib
 
 # LHAPDF 6: parton distribution library. GENIE 3.08 doesn't compile without it
-# (HEDISStructFunc.cxx includes it unconditionally; upstream issue $441).
+# (HEDISStrucFunc.cxx includes it unconditionally; upstream issue #441).
 ARG LHAPDF_VERSION=6.5.6
 RUN mkdir -p /opt/src && cd /opt/src \
  && curl -fsSL "https://lhapdf.hepforge.org/downloads/?f=LHAPDF-${LHAPDF_VERSION}.tar.gz" | tar -xzf - \
