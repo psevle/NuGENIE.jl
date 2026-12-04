@@ -11,7 +11,7 @@ module NuGENIE
 # Source files are included here as they are written
 include("pdg.jl")
 include("targets.jl")
-include("Units.jl")
+include("units.jl")
 
 # The public API is exported here, e.g.:
 export Nucleus, pdgcode, isnucleus
