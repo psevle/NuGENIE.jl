@@ -9,9 +9,9 @@ Julia configurations, and provides event-analysis helpers.
 module NuGENIE
 
 # Source files are included here as they are written
-# include("pdg.jl")
+include("pdg.jl")
 
 # The public API is exported here, e.g.:
-# export Nucleus, pdgcode
+export Nucleus, pdgcode, isnucleus
 
 end # module NuGENIE
