@@ -14,4 +14,5 @@ using Aqua
     include("test_pdg.jl")
     include("test_targets.jl")
     include("test_units.jl")
+    include("test_splinekeys.jl")
 end
