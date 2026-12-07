@@ -8,16 +8,20 @@ Julia configurations, and provides event-analysis helpers.
 """
 module NuGENIE
 
+import EzXML
+
 # Source files are included here as they are written
 include("pdg.jl")
 include("targets.jl")
 include("units.jl")
 include("splines/keys.jl")
+include("splines/xml.jl")
 
 # The public API is exported here, e.g.:
 export Nucleus, pdgcode, isnucleus
 export TargetMix, targetstring, WATER
 export to_1e38cm2, from_1e38cm2
 export InteractionKey, interactionstring
+export SplineFile, SplineRecord, readsplinexml
 
 end # module NuGENIE
