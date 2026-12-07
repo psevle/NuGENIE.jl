@@ -105,7 +105,7 @@ function Base.parse(::Type{InteractionKey}, s::AbstractString)
         throw(ArgumentError("unsupported interaction type \"$(m[6])\" in \"$interaction\""))
     end
     process = get(GENIE_PROCESSES, m[7]) do
-        throw(ArgumentError("unknown scattering type \"$m[7])\" in \"$interaction\""))
+        throw(ArgumentError("unknown scattering type \"$(m[7])\" in \"$interaction\""))
     end
     exclusive = rstrip(m[8], ';')
     return InteractionKey(probe,target, hitnuc, hitquark, seaquark, current, process, exclusive)
