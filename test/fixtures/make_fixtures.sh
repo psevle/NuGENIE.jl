@@ -46,3 +46,5 @@ cp "$WORK/xsec_O16_CCQE_tiny.xml" "$WORK/xsec_O16_numu_CC.xml" \
    "$FIXTURES/"
 echo "Done. Logs are in $WORK"
 ls -l "$FIXTURES"
+
+"$FIXTURES/make_references.sh"
