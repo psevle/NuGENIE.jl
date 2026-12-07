@@ -16,4 +16,6 @@ using Aqua
     include("test_units.jl")
     include("test_splinekeys.jl")
     include("test_splinexml.jl")
+    include("test_interpolation.jl")
+    include("test_splineset.jl")
 end
