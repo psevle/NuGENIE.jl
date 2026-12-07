@@ -44,7 +44,7 @@ struct XSecSpline
         n >= 2 || throw(ArgumentError("a spline needs at least 2 knots, got $n"))
         all(diff(energies) .> 0) ||
             throw(ArgumentError("knot energies must be strictly increasing"))
-        x = Vector{Float64}(energies)
+        x = Vector{Float64}(energies)       # copies, so the spline owns its knots
         y = Vector{Float64}(xsecs)
         b, c, d = _notaknot_coefficients(x, y)
         return new(x, y, b, c, d)
@@ -52,8 +52,8 @@ struct XSecSpline
 end
 
 # The cubic coefficients of every piece. A port of ROOT's TSpline3::BuildCoeff for
-# not-a-know ends, with the same arithmatic in the same order, so the coefficients
-# agree with ROOT's. ROOT reuses three array for everything; here each quantity
+# not-a-knot ends, with the same arithmetic in the same order, so the coefficients
+# agree with ROOT's. ROOT reuses three arrays for everything; here each quantity
 # has its own name.
 function _notaknot_coefficients(x::Vector{Float64}, y::Vector{Float64})
     n = length(x)
@@ -65,7 +65,7 @@ function _notaknot_coefficients(x::Vector{Float64}, y::Vector{Float64})
     #       diag[i] * s[i] + upper[i] * s[i+1] = rhs[i]
     diag, upper, rhs = zeros(n), zeros(n), zeros(n)
 
-    # First row: the not-a-knot condition at the left end the first two pieces are
+    # First row: the not-a-knot condition at the left end (the first two pieces are
     # one and the same cubic)
     if n == 2
         diag[1], upper[1], rhs[1] = 1.0, 1.0, 2 * δ[1]
@@ -75,7 +75,7 @@ function _notaknot_coefficients(x::Vector{Float64}, y::Vector{Float64})
         rhs[1] = ((h[1] + 2 * upper[1]) * δ[1] * h[2] + h[1] * h[1] * δ[2]) / upper[1]
     end
 
-    # Interior rows: continuous second derivative at know i, eliminating s[i-1]
+    # Interior rows: continuous second derivative at knot i, eliminating s[i-1]
     for i in 2:n-1
         g = -h[i] / diag[i-1]
         rhs[i] = g * rhs[i-1] + 3 * (h[i-1] * δ[i] + h[i] * δ[i-1])
@@ -122,7 +122,7 @@ end
 (spl::XSecSpline)(E::Real) = spl(Float64(E))
 
 function (spl::XSecSpline)(E::Float64)
-    isnan(E) && throw(DomainError(E, "the energi is NaN"))
+    isnan(E) && throw(DomainError(E, "the energy is NaN"))
     x, y = spl.energies, spl.xsecs
     x[1] <= E <= x[end] || return 0.0
     # The piece that holds E: x[k] < E <= x[k+1], as ROOT's binary search finds it
