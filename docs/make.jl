@@ -14,6 +14,7 @@ makedocs(;
     ),
     pages = [
         "Home"          => "index.md",
+        "Tutorials"     => ["Cross sections" => "tutorials/cross_sections.md"],
         "API reference" => "api.md",
     ],
 )
