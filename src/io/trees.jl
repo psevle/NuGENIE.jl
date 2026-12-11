@@ -1,11 +1,11 @@
 # GENIE output files that hold one flat ROOT tree, one row per event, read lazily
-# through UnROOT.jl: GSTFile (gst.jl) and RooTrackerFile (rootracker.jl)
+# through UnROOT.jl: GSTFile (gst.jl) and RooTrackerFile (rootracker.jl).
 #
 # Each subtype has the same three fields, and everything in this file works for
-# all the time:
+# all of them:
 #   path::String                the file
-#   tree::UnROOT.LazyTree       the tree; a breanch is read the first time it is used
-#   branches::Vector{Symbol}    the branch name, in file order
+#   tree::UnROOT.LazyTree       the tree; a branch is read the first time it is used
+#   branches::Vector{Symbol}    the branch names, in file order
 
 abstract type AbstractTreeFile end
 
@@ -15,8 +15,8 @@ abstract type AbstractTreeFile end
 function _opentree(path::AbstractString, name::AbstractString, selection)
     file = UnROOT.ROOTFile(path)
     haskey(file, name) || throw(ArgumentError(
-        "no tree \"$name\" in $path; it has $(join(keys(file), ", "))"))
-    infile = keys(file[name])               # Aall branch names, in file order
+        "no tree \"$name\" in $path; it has: $(join(keys(file), ", "))"))
+    infile = keys(file[name])               # all branch names, in file order
     tree = UnROOT.LazyTree(file, name, something(selection, infile))
     # UnROOT orders the branches its own way; keep the order of the file instead
     loaded = propertynames(tree)
@@ -24,9 +24,9 @@ function _opentree(path::AbstractString, name::AbstractString, selection)
     return tree, inorder
 end
 
-# file.EV gives a breanch: getproperty is redefined for that, so inside these methods
+# file.Ev gives a branch: getproperty is redefined for that, so inside these methods
 # the struct's own fields are reached with getfield instead.
-Base.getproperty(file::AbstractTreeFile, name::Symbol) = 
+Base.getproperty(file::AbstractTreeFile, name::Symbol) =
     getproperty(getfield(file, :tree), name)
 Base.propertynames(file::AbstractTreeFile) = getfield(file, :branches)
 
@@ -39,11 +39,11 @@ function Base.show(io::IO, file::AbstractTreeFile)
           length(file), " events, ", length(getfield(file, :branches)), " branches)")
 end
 
-# Tables.jl: a table with column access, so DataFrae(file) and other sinks work
+# Tables.jl: a table with column access, so DataFrame(file) and other sinks work
 Tables.istable(::Type{<:AbstractTreeFile}) = true
 Tables.columnaccess(::Type{<:AbstractTreeFile}) = true
 
 function Tables.columns(file::AbstractTreeFile)
-    columns = Tables.columns(getfield(file, :tree))     # a NamedTupe, in UnROOT's order
+    columns = Tables.columns(getfield(file, :tree))     # a NamedTuple, in UnROOT's order
     return columns[Tuple(getfield(file, :branches))]    # the same columns, in file order
 end

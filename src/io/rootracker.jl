@@ -1,4 +1,4 @@
-# Reading GENIE rootracker files: the full enve t record, one row per event, made with
+# Reading GENIE rootracker files: the full event record, one row per event, made with
 #   gntpc -i gntp.<run>.ghep.root -f rootracker
 # Read lazily through UnROOT.jl; the table methods are in trees.jl. The branches
 # are defined in GENIE's src/Apps/gNtpConv.cxx (ConvertToGRooTracker).
@@ -9,8 +9,8 @@
 
 const ROOTRACKER_TREE = "gRooTracker"
 
-# Every branch but EvtFlag, a ROOT TBits object that UnROOT can't read. EvtCode is
-# a ROOT string object (TObjString), sotred in two parts, TObject and fString; only
+# Every branch but EvtFlags, a ROOT TBits object that UnROOT can't read. EvtCode is
+# a ROOT string object (TObjString), stored in two parts, TObject and fString; only
 # the text, fString, is read, under the name EvtCode.
 const ROOTRACKER_BRANCHES = [
     "EvtNum", "EvtXSec", "EvtDXSec", "EvtKPS", "EvtWght", "EvtProb", "EvtVtx",
@@ -24,7 +24,7 @@ const ROOTRACKER_BRANCHES = [
 
 A GENIE `rootracker` file: the full event record, one row per event, that
 `gntpc -f rootracker` writes (tree `gRooTracker`, files `*.gtrac.root`). It is
-read lazily and used like a table, as a [`GSTFile`](@ref) is `rt.EvtXSec`,
+read lazily and used like a table, as a [`GSTFile`](@ref) is: `rt.EvtXSec`,
 `rt[i]`, `for ev in rt ... end`, `length(rt)`, `DataFrame(rt)`.
 
 Each event lists all its particles, from the initial to the final state, in the
@@ -96,5 +96,5 @@ struct RooTrackerFile{T<:UnROOT.LazyTree} <: AbstractTreeFile
     branches::Vector{Symbol}    # the branch names, in the file order
 end
 
-RooTrackerFile(path::AbstractString) = 
+RooTrackerFile(path::AbstractString) =
     RooTrackerFile(String(path), _opentree(path, ROOTRACKER_TREE, ROOTRACKER_BRANCHES)...)

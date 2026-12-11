@@ -1,5 +1,5 @@
 # GENIE events as Julia objects: an Event holds the interaction and its particles,
-# in the order of GENIE's event record (GHEP), read from a rootracker file
+# in the order of GENIE's event record (GHEP), read from a rootracker file.
 
 """
     GHepStatus
@@ -74,6 +74,15 @@ One GENIE event: the interaction and all its particles, from the initial to the
 final state, in the order of GENIE's event record. Made by [`readevents`](@ref),
 or by `Event(rt, i)` for event `i` (counted from 1) of a [`RooTrackerFile`](@ref).
 
+| Field | Type | Meaning |
+|---|---|---|
+| `number` | `Int` | GENIE's event number (counted from 0) |
+| `interaction` | [`InteractionKey`](@ref) | probe, target, hit nucleon, current, process, … |
+| `xsec` | `Float64` | cross section of the interaction at the probe energy, per nucleus, in GeV⁻² |
+| `weight` | `Float64` | event weight (1 for unweighted events) |
+| `vertex` | `NTuple{4,Float64}` | interaction vertex (x, y, z, t) in detector coordinates, in SI units (m, s) |
+| `particles` | `Vector{`[`Particle`](@ref)`}` | the particles: the probe first, then the target |
+
 # Examples
 ```jldoctest
 julia> rt = RooTrackerFile(pkgdir(NuGENIE, "test", "fixtures", "numu_O16_CC.gtrac.root"));
@@ -107,9 +116,9 @@ function Base.show(io::IO, ev::Event)
 end
 
 # GENIE gives a run of particles by its first and last position, counted from 0,
-# with -1 for none (and last = -1 when there is just one). Counts start from 1.
+# with -1 for none (and last = -1 when there is just one). Julia counts from 1.
 function _positions(from::Integer, to::Integer)
-    from < 0 && return 1:0
+    from < 0 && return 1:0                       # an empty range
     return (Int(from) + 1):(Int(max(from, to)) + 1)
 end
 
@@ -118,7 +127,7 @@ function Event(rt::RooTrackerFile, i::Integer)
     pdg, status, p4 = row.StdHepPdg, row.StdHepStatus, row.StdHepP4
     fm, lm, fd, ld = row.StdHepFm, row.StdHepLm, row.StdHepFd, row.StdHepLd
     particles = [Particle(pdg[k], GHepStatus(status[k]),
-                          # GENIE stores (px, py, pz, E); a LorentzVector is (E< px, py, pz)
+                          # GENIE stores (px, py, pz, E); a LorentzVector is (E, px, py, pz)
                           LorentzVectorHEP.LorentzVector(p4[k][4], p4[k][1], p4[k][2], p4[k][3]),
                           _positions(fm[k], lm[k]), _positions(fd[k], ld[k]))
                  for k in 1:row.StdHepN]
@@ -127,10 +136,10 @@ function Event(rt::RooTrackerFile, i::Integer)
 end
 
 """
-    readevents(rt::RooTrackerFile
+    readevents(rt::RooTrackerFile)
     readevents(path)
 
-The events of a rootracjer file, as [`Event`](@ref)s. Lazy: an event is read when
+The events of a rootracker file, as [`Event`](@ref)s. Lazy: an event is read when
 a loop reaches it, and `collect(readevents(rt))` reads them all.
 """
 readevents(rt::RooTrackerFile) = (Event(rt, i) for i in 1:length(rt))

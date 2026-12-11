@@ -72,5 +72,5 @@ struct GSTFile{T<:UnROOT.LazyTree} <: AbstractTreeFile
     branches::Vector{Symbol}        # the branch names, in file order
 end
 
-GSTFile(path::AbstractString; branches = nothing) = 
+GSTFile(path::AbstractString; branches = nothing) =
     GSTFile(String(path), _opentree(path, GST_TREE, branches)...)
