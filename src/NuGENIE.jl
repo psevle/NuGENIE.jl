@@ -9,6 +9,7 @@ Julia configurations, and provides event-analysis helpers.
 module NuGENIE
 
 import EzXML
+import LorentzVectorHEP
 import Tables
 import UnROOT
 
@@ -23,6 +24,7 @@ include("splines/splineset.jl")
 include("io/trees.jl")
 include("io/gst.jl")
 include("io/rootracker.jl")
+include("events/types.jl")
 
 # The public API is exported here, e.g.:
 export Nucleus, pdgcode, isnucleus
@@ -32,5 +34,10 @@ export InteractionKey, interactionstring
 export SplineFile, SplineRecord, readsplinexml
 export XSecSpline, SplineSet, XSecSum, totalxsec
 export GSTFile, RooTrackerFile
+export GHepStatus, UndefinedStatus, InitialState, StableFinalState, IntermediateState,
+       DecayedState, CorrelatedNucleon, NucleonTarget, DISPreFragmHadronicState,
+       PreDecayResonantState, HadronInTheNucleus, FinalStateNuclearRemnant,
+       NucleonClusterTarget
+export Particle, Event, readevents
 
 end # module NuGENIE
