@@ -17,6 +17,7 @@ import UnROOT
 include("pdg.jl")
 include("targets.jl")
 include("units.jl")
+include("tunes.jl")
 include("splines/keys.jl")
 include("splines/xml.jl")
 include("splines/interpolation.jl")
@@ -30,6 +31,7 @@ include("events/types.jl")
 export Nucleus, pdgcode, isnucleus
 export TargetMix, targetstring, WATER
 export to_1e38cm2, from_1e38cm2
+export Tune, istuned
 export InteractionKey, interactionstring
 export SplineFile, SplineRecord, readsplinexml
 export XSecSpline, SplineSet, XSecSum, totalxsec

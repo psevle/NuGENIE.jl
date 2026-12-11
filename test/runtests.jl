@@ -14,6 +14,7 @@ using Aqua
     include("test_pdg.jl")
     include("test_targets.jl")
     include("test_units.jl")
+    include("test_tunes.jl")
     include("test_splinekeys.jl")
     include("test_splinexml.jl")
     include("test_interpolation.jl")
