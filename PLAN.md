@@ -6,6 +6,7 @@ This is a living document. Tick the boxes as tasks are completed, and record cha
 
 - **Started:** 2026-11-05 (design discussion)
 - **Repository created:** 2026-12-02
+- **Last updated:** 2026-12-11 (P0 and M0 done; next: M1)
 
 ---
 
@@ -36,9 +37,9 @@ This is a living document. Tick the boxes as tasks are completed, and record cha
 Claude:
 - gives directions: what to do next, which file, what goes in it, which concepts to learn, and which pitfalls to avoid
 - describes code in words, function signatures or pseudo-code
-- shows short snippets only when explicitly asked, in chat, never in the repository
+- shows code only in chat, never in the repository. On request (the practice since M0.4) this includes complete drafts of whole files, verified in a scratch copy first, which the author then types in
 - reviews the author's code and reports findings in chat, without applying fixes
-- edits only `PLAN.md` and `CLAUDE.md`, and only when asked
+- edits only `PLAN.md` and `CLAUDE.md`, and only when asked. Anything else only with the author's explicit permission for that one change (so far: the M0.4d fixture README and the M0.7 doc fixes, `de8947d`)
 
 The author writes everything else: source, tests, `Project.toml`, CI, Dockerfiles, scripts.
 
@@ -176,28 +177,41 @@ Flags differ between GENIE versions, so always check `--help` for the installed 
 - **Event generator lists** (`CC`, `NC`, `CCQE`, MEC, …) select which processes are simulated. The valid names come from the install's config files.
 - **Flux** can be monoenergetic, a functional form, or a histogram or text file.
 - **Geometry** is a point target (what `gevgen` uses), or a ROOT/GDML detector through the `gevgen_fnal`-style apps.
-- **Status codes** of particles in the event record (GHEP):
+- **Status codes** of particles in the event record (GHEP), all modelled in `GHepStatus` (M0.7):
 
   | Code | Meaning |
   |---|---|
+  | -1 | undefined |
   | 0 | initial state |
   | 1 | stable final state |
   | 2 | intermediate |
   | 3 | decayed |
+  | 10 | correlated nucleon |
   | 11 | hit nucleon |
   | 12 | DIS pre-fragmentation hadronic state |
   | 13 | resonance before decay |
   | 14 | hadron in the nucleus |
   | 15 | final-state nuclear remnant |
+  | 16 | nucleon-cluster target (MEC) |
 
 - **Splines:**
   - Each spline is named by a key such as `nu:14;tgt:1000180400;N:2112;proc:Weak[CC],QES;`, giving probe, target, hit nucleon and process.
+  - GENIE interpolates them with ROOT's `TSpline3` in "not-a-knot" mode, with straight lines next to zero-valued knots and 0 outside the knots (`genie::Spline::Evaluate`). `XSecSpline` reproduces this bit for bit (M0.4c).
+  - `gmkspl -n 20` gave 30 knots per spline: GENIE adds knots of its own.
   - Precomputed splines are published for standard tunes.
   - Making free-nucleon splines first and passing them to `--input-cross-sections` speeds up nuclear spline generation.
 - **Units:**
-  - I believe the spline XML stores σ in natural units (GeV⁻²) and `gspl2root` converts to 10⁻³⁸ cm². This has to be verified (task M0.4).
+  - *Verified in M0.4d (2026-12-07):* the spline XML stores σ in natural units, **GeV⁻² per nucleus**. `gspl2root` converts to 10⁻³⁸ cm², and NuGENIE's totals match it to about 7e-16.
   - Conversion: 1 GeV⁻² = 0.3894 mb = 3.894 × 10⁻²⁸ cm².
-- **`gst` variable pairs:** `gst` stores kinematics in two versions: as selected by the generator (`Q2s`, `Ws`, `xs`, `ys`) and as recomputed from the final state (`Q2`, `W`, `x`, `y`). Check the GENIE manual for the exact definitions.
+  - The output files use other units: `gst` `XSec` and rootracker `EvtXSec` are in 10⁻³⁸ cm²; vertices (`vtx*`, `EvtVtx`) are in SI units (m, s); `StdHepX4` is in fm, in the hit nucleus' frame.
+- **`gst` variable pairs:** `gst` stores kinematics in two versions:
+  - `Q2s`, `Ws`, `xs`, `ys`: as generated, including Fermi motion and off-shellness.
+  - `Q2`, `W`, `x`, `y`: "experimental-like", computed from the final state, neglecting Fermi motion and off-shellness.
+- **Event-record conventions** (found in M0.5–M0.7):
+  - rootracker `StdHepFm/Lm/Fd/Ld` are 0-based indices, with -1 for "none". `Particle` stores them as 1-based `UnitRange`s (empty `1:0` for none).
+  - GENIE's pseudo-particles have PDG codes from 2000000000: 2000000001 (DIS hadronic system), 2000000002 (hadronic blob), 2000000200–202 (MEC nucleon pairs nn/np/pp, also `gst` `hitnuc` for MEC).
+  - **DIS string fragmentation:** hadrons have two mothers (the quark and the diquark), but GENIE lists them as daughters of the first mother only. The invariant that holds is "each particle is among its *first* mother's daughters".
+  - `EvtCode` (rootracker) is the interaction in the same format as a spline name, so an event's own spline can be looked up with `set[ev.interaction]`.
 
 ---
 
@@ -241,16 +255,17 @@ double genie_xsec(genie_ctx*, int probe, int tgt, int proc, double E);
 
 ## 7. Planned API (sketch)
 
-This shows the feel of the API only; the author designs the final names and signatures while implementing.
+This shows the feel of the API only; the author designs the final names and signatures while implementing. Lines marked `# M0` exist now (2026-12-11), under these names.
 
 ```julia
 using NuGENIE
 
 tune = Tune("AR23_20i_00_000")
-ar40 = Nucleus(18, 40)                        # pdgcode(ar40) == 1000180400
+ar40 = Nucleus(18, 40)                        # M0: pdgcode(ar40) == 1000180400
 xs   = splines(tune; probes=[:numu, :numubar], targets=[ar40], emax=20.0)  # download or generate, cached
-σ    = total_xsec(xs, :numu, ar40; current=:CC)
-σ(2.0)                                         # in 1e-38 cm²
+                                              # M0: SplineSet("file.xml") reads an existing file
+σ    = totalxsec(xs, :numu, ar40; current=:CC)  # M0
+to_1e38cm2(σ(2.0))                            # M0: σ is in GeV⁻²; shown in 1e-38 cm²
 
 cfg = GenerationConfig(probe=:numu, target=ar40, tune=tune,
                        flux=HistFlux(edges, counts), nevents=100_000, seed=42)
@@ -260,10 +275,12 @@ df     = DataFrame(summarytable(run))          # gst-like flat table
 cc0pi  = filter(is_cc0pi, events)
 ```
 
-Core data types (sketch):
-- `@enum GHepStatus`, `@enum Current CC NC EM`, `@enum Process QE MEC RES DIS COH DFR IMD NUEEL OTHER`.
-- `Particle`: pdg, status, four-momentum, mother and daughter indices.
-- `Event`: probe, target, hit nucleon, current, process, weight, cross section, vertex, particles.
+Core data types, as built in M0:
+- `@enum GHepStatus` (all 12 GENIE codes, with their GENIE values).
+- Current and process are **Symbols** in `InteractionKey` (`:CC`, `:NC`, …; `:QES`, `:MEC`, `:RES`, `:DIS`, `:COH`, …), not enums: they mirror GENIE's own names and stay open to processes added later (decision 10).
+- `InteractionKey`: probe, target, hit nucleon, hit quark (and whether it is a sea quark), current, process, exclusive channel.
+- `Particle`: pdg, status, four-momentum (`LorentzVector{Float64}` from LorentzVectorHEP.jl), mothers and daughters as 1-based ranges.
+- `Event`: number, interaction (an `InteractionKey`, giving probe, target, hit nucleon, current and process), cross section (GeV⁻²), weight, vertex, particles.
 
 ---
 
@@ -288,19 +305,21 @@ NuGENIE.jl/
 │   ├── NuGENIE.jl                 P0  module: includes and exports
 │   ├── pdg.jl                     M0  particle and nuclear codes, aliases
 │   ├── targets.jl                 M0  TargetMix, GENIE target strings
-│   ├── units.jl                   M0  unit constants and conversions
+│   ├── units.jl                   M0  module NuGENIE.Units: constants, to_1e38cm2/from_1e38cm2
 │   ├── splines/
 │   │   ├── keys.jl                M0  spline name → InteractionKey
 │   │   ├── xml.jl                 M0  streaming reader (merge/filter later)
-│   │   ├── splineset.jl           M0  lookup, interpolation, totals
+│   │   ├── interpolation.jl       M0  XSecSpline: GENIE's TSpline3 interpolation, bit for bit
+│   │   ├── splineset.jl           M0  SplineSet lookup, totalxsec
 │   │   ├── cache.jl               M1  content-hashed spline cache
 │   │   └── generate.jl            M1  gmkspl job splitting and merging
 │   ├── io/
-│   │   ├── gst.jl                 M0
-│   │   ├── rootracker.jl          M0
+│   │   ├── trees.jl               M0  AbstractTreeFile: shared lazy-tree and Tables.jl code
+│   │   ├── gst.jl                 M0  GSTFile
+│   │   ├── rootracker.jl          M0  RooTrackerFile
 │   │   └── nuhepmc.jl             M4  (or a separate package)
 │   ├── events/
-│   │   ├── types.jl               M0  enums, Particle, Event
+│   │   ├── types.jl               M0  GHepStatus, Particle, Event, readevents
 │   │   ├── collection.jl          M2  struct-of-arrays EventCollection
 │   │   ├── selectors.jl           M2
 │   │   ├── kinematics.jl          M2
@@ -321,11 +340,12 @@ NuGENIE.jl/
 ├── test/
 │   ├── runtests.jl                P0
 │   ├── fixtures/                  P0  tiny real GENIE files + make_fixtures.sh + README.md
+│   │                              M0  + GENIE reference values (make_references.sh, dump_*.C)
 │   ├── test_*.jl                  M0+
 │   └── integration/               M1  needs GENIE; opt-in
 ├── docs/
 │   ├── Project.toml, make.jl      P0
-│   └── src/ (index.md, tutorials/)    M0+
+│   └── src/ (index.md, api.md, tutorials/cross_sections.md)    M0+
 ├── containers/
 │   └── Dockerfile                 P0  pinned GENIE release + dependencies
 └── deps/genie_c/                  M3  include/genie_c.h, src/genie_c.cpp, CMakeLists.txt
@@ -337,14 +357,14 @@ NuGENIE.jl/
 
 ### Overview
 
-| Phase | Goal | GENIE at runtime? | Rough effort (part-time, guess) | Release |
-|---|---|---|---|---|
-| **P0** Setup | Contacts, skeleton, a working GENIE, test fixtures | No (needed once, for fixtures) | ~1 wk | — |
-| **M0** Pure-Julia core | Cross sections and events without GENIE | No | 1–2 wk | v0.0.x |
-| **M1** Command-line orchestration | Generate events from Julia | Yes (as programs) | 3–4 wk | v0.0.x |
-| **M2** Analysis | Physics helpers, rates, plots, tutorials | No | 2–3 wk | **v0.1, registered** |
-| **M3** C shim | Streaming, σ queries, Julia flux | Yes (loaded in-process) | 6–10 wk | v0.2 |
-| **M4** Ecosystem | Reweight, NuHepMC, `GENIE_jll`, other generators | Mixed | ongoing | → v1.0 |
+| Phase | Goal | GENIE at runtime? | Rough effort (part-time, guess) | Release | Status |
+|---|---|---|---|---|---|
+| **P0** Setup | Contacts, skeleton, a working GENIE, test fixtures | No (needed once, for fixtures) | ~1 wk | — | ✅ 2026-12-04 (P0.1 deferred, P0.8 open) |
+| **M0** Pure-Julia core | Cross sections and events without GENIE | No | 1–2 wk | v0.0.x | ✅ 2026-12-11 |
+| **M1** Command-line orchestration | Generate events from Julia | Yes (as programs) | 3–4 wk | v0.0.x | next |
+| **M2** Analysis | Physics helpers, rates, plots, tutorials | No | 2–3 wk | **v0.1, registered** | |
+| **M3** C shim | Streaming, σ queries, Julia flux | Yes (loaded in-process) | 6–10 wk | v0.2 | |
+| **M4** Ecosystem | Reweight, NuHepMC, `GENIE_jll`, other generators | Mixed | ongoing | → v1.0 | |
 
 M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
 
@@ -403,25 +423,32 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
       - `gevgen` took 45 s.
     - **Reproducible:** two independent builds and runs gave a byte-identical spline XML and identical events.
     - Native install: not done. conda-forge has ROOT, Pythia8, log4cpp and LHAPDF for `osx-arm64`, if it's ever needed.
-- [ ] **P0.7 Test fixtures.** Store them in `test/fixtures/`:
+- [x] **P0.7 Test fixtures.** Store them in `test/fixtures/`:
   - a tiny spline file (2 channels, ~20 knots)
   - ~1,000-event `gst` and `rootracker` files
   - `make_fixtures.sh`, the exact commands that recreate them
   - `README.md`, recording GENIE version, tune and seed
 
   Keep each file under about 1 MB.
+  *Done 2026-12-04 (`5f58a2a`):*
+  - GENIE 3.08.00, tune `G18_02a_00_000`, target ¹⁶O, `--seed 1234`, flux `x*exp(-x)` from 0.5 to 10 GeV, generator list `CC`.
+  - `xsec_O16_CCQE_tiny.xml` (2 splines × 30 knots), `xsec_O16_numu_CC.xml` (all 46 ν_μ CC splines), and 1000 events as `ghep`, `gst` and `gtrac` (all under 1 MB).
+  - `make_fixtures.sh` takes about 45 min under Rosetta; the CC spline dominates.
+  - *Added in M0.4d (2026-12-07):* GENIE reference values for the validation tests: `Spline::Evaluate` at 60 energies for all 46 splines, and `gspl2root`'s `tot_cc`, made by `make_references.sh` with `dump_splines.C`/`dump_graph.C`.
+  - Recreated ROOT files hold identical events but differ by a few hundred bytes (timestamps, unique IDs), so regenerate them only on purpose.
 - [ ] **P0.8 Read up.**
   - GENIE Physics & User Manual: running `gevgen`, `gmkspl`, `gntpc` output formats, tunes.
   - `--help` for each tool.
   - Julia Pkg docs: "Creating packages".
 
 **Done when:** CI is green, docs build, the container produces all three file types, and the fixtures are committed.
+*Met 2026-12-04.*
 
 ### M0 — Pure-Julia core (1–2 weeks)
 
 **Learning focus:** structs and parametric types, multiple dispatch, enums, string parsing, streaming XML, the Tables.jl interface, `@testset`.
 
-- [ ] **M0.1 Particle and nuclear codes** (`src/pdg.jl`, `test/test_pdg.jl`)
+- [x] **M0.1 Particle and nuclear codes** (`src/pdg.jl`, `test/test_pdg.jl`)
   - `Nucleus(Z, A)` (optionally L and I) ↔ integer code.
   - Functions: `pdgcode(::Nucleus)`, `Nucleus(code::Integer)`, `isnucleus(code)`.
   - Aliases: `:numu => 14`, `:numubar => -14`, `:nue`, `:nuebar`, `:nutau`, `:nutaubar`, `:H1`, `:C12`, `:O16`, `:Ar40`.
@@ -430,15 +457,21 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
     - the free proton/neutron target codes
     - invalid codes raise clear errors
   - Optional: Corpuscles.jl for particle names and masses.
-- [ ] **M0.2 Target mixtures** (`src/targets.jl`)
+  - *Done 2026-12-04 (`b08f5ac`):* `Nucleus(Z, A, L=0, I=0)` validates in its inner constructor, so every `Nucleus` is valid; `Nucleus(code)`, `Nucleus(:O16)`, `pdgcode`, `isnucleus`, `PARTICLE_ALIASES`. Corpuscles.jl not used.
+- [x] **M0.2 Target mixtures** (`src/targets.jl`)
   - `TargetMix` holding (nucleus, weight) pairs.
   - Check the weights are positive and sum to 1 (or normalise them, and document which).
   - Render to GENIE's `-t` string format.
   - Constants such as `WATER`.
-- [ ] **M0.3 Units** (`src/units.jl`)
+  - *Done 2026-12-04 (`e060a43`):*
+    - Weights are **mass fractions**, as GENIE's `gevgen -t` reads them (each becomes a density-weighted path length in `GMCJDriver`). GENIE itself checks nothing: it doesn't normalise, and silently drops a repeated nucleus.
+    - Weights must be positive and sum to 1 (within 1e-6), or be rescaled with `normalize=true`. Each nucleus may appear once; components are sorted by PDG code.
+    - `targetstring(mix)` renders the `-t` string. `WATER` is built from atomic masses (O 15.999, H 1.008): mass fractions 0.8881 and 0.1119.
+- [x] **M0.3 Units** (`src/units.jl`)
   - GeV⁻² ↔ cm², with 10⁻³⁸ cm² as the display unit.
   - Decide between plain `Float64` with documented units and Unitful.jl (see §12).
-- [ ] **M0.4 Spline XML reader** (`src/splines/keys.jl`, `xml.jl`, `splineset.jl`)
+  - *Done 2026-12-04 (`1b7c58f`):* plain `Float64` in GENIE's natural units (GeV, GeV⁻²). The constants (`GeV`, `MeV`, `cm`, `fm`, `barn`, …) live in the submodule `NuGENIE.Units`, so they don't clash with user variables; `to_1e38cm2`/`from_1e38cm2` are exported. Decision 7 settled.
+- [x] **M0.4 Spline XML reader** (`src/splines/keys.jl`, `xml.jl`, `splineset.jl`)
   - First, open a real spline file and study its structure: the root element, per-spline elements, knots, and the energy and cross-section fields.
   - Parse the name string into an `InteractionKey(probe, target, hitnuc, current, process, …)`.
   - Read the file with EzXML's **streaming** reader, because full spline files can be hundreds of MB.
@@ -447,25 +480,51 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
     - interpolation that matches GENIE's own (look at Interpolations.jl)
     - totals summed over hit nucleons, processes and target-mix weights
   - **Validate against `gspl2root` output.** This settles the units question.
-- [ ] **M0.5 `gst` reader** (`src/io/gst.jl`)
+  - *Done 2026-12-07, in four steps:*
+    - **M0.4a** (`0e2de0b`): `InteractionKey`, `parse(InteractionKey, s)`, `interactionstring`. Current and process are Symbols (decision 10).
+    - **M0.4b** (`a41b0ce`): `readsplinexml` with EzXML's `StreamReader`; reads `.xml` and gzipped `.xml.gz`; returns a `SplineFile` (version, tune, `SplineRecord`s).
+    - **M0.4c** (`48fa780`): `XSecSpline`, a reimplementation of GENIE's interpolation (§5) instead of Interpolations.jl, so the numbers are GENIE's own; `SplineSet` (lookup by key or GENIE string); `totalxsec` (per nucleus, or per nucleon Σ wᵢσᵢ/Aᵢ for a `TargetMix`).
+    - **M0.4d** (`90009cc`): validation against GENIE. `XSecSpline` matches `Spline::Evaluate` **bit for bit** for all 46 splines at 60 energies each; totals match `gspl2root`'s `tot_cc` to about 7e-16 relative. Units settled: GeV⁻² per nucleus.
+- [x] **M0.5 `gst` reader** (`src/io/gst.jl`)
   - Lazy reading through UnROOT, exposed as a Tables.jl source.
   - Document the main branches: `neu`, `tgt`, `hitnuc`, process flags (`cc nc qel mec res dis coh dfr`), `Ev`, `El`, `Q2`, `W`, `x`, `y`, the final-state particle counts, the final-state arrays (`pdgf`, `Ef`, `pxf`, `pyf`, `pzf`) and the vertex.
-- [ ] **M0.6 `rootracker` reader** (`src/io/rootracker.jl`)
+  - *Done 2026-12-11 (`2c66032`):*
+    - `GSTFile(path; branches=nothing)`: a `LazyTree` from UnROOT.jl 0.11, so branches are read only when used; `gst.Ev`, `gst[i]`, iteration, and a Tables.jl source (`DataFrame(gst)` works).
+    - Branch names are kept in file order (UnROOT returns them in hash order).
+    - `gst` `XSec` matches the splines for all 298 QE and MEC events (within 1e-14; 244 of them bit for bit). The `Q2` vs `Q2s` definitions are in §5.
+    - DataFrames is a test-only dependency (`[extras]`/`[targets]`); in `[deps]` it fails Aqua's stale-dependency check.
+- [x] **M0.6 `rootracker` reader** (`src/io/rootracker.jl`)
   - Event-level branches: `EvtNum`, `EvtXSec`, `EvtDXSec`, `EvtWght`, `EvtVtx`.
   - Particle arrays: `StdHepN`, `StdHepPdg`, `StdHepStatus`, `StdHepP4`, `StdHepX4`, `StdHepFm/Lm/Fd/Ld`.
   - `EvtCode` is a ROOT string object and may need special handling.
   - Also attempt GENIE's native `ghep` file, and document the failure if it doesn't load.
-- [ ] **M0.7 Basic event types** (`src/events/types.jl`)
+  - *Done 2026-12-11 (`10055f7`):*
+    - `RooTrackerFile(path)`, sharing all its table code with `GSTFile` through `abstract type AbstractTreeFile` (`src/io/trees.jl`).
+    - `EvtCode` is read through its text part, `EvtCode/fString`, renamed to `EvtCode`. `EvtFlags` (a ROOT `TBits`) can't be read by UnROOT and is left out.
+    - `EvtXSec` matches the splines to below 1e-12 relative.
+    - **`ghep` fails, as expected (pitfall 4):** UnROOT reports "Object 'UnROOT.TObjArray' has 47 bytes; expected 3619". Recorded in `test/fixtures/README.md`; NuGENIE reads the `gst` and `rootracker` conversions instead.
+- [x] **M0.7 Basic event types** (`src/events/types.jl`)
   - The enums (§7), `Particle` and `Event`; four-vectors via LorentzVectorHEP.jl or StaticArrays.
   - Convert a rootracker entry into an `Event`.
-- [ ] **M0.8 Docs and tests**
+  - *Done 2026-12-11 (`bb26536`, doc fixes `de8947d`):*
+    - `@enum GHepStatus::Int32` with GENIE's own values (-1, 0–3, 10–16); `Particle`; `Event`; `Event(rt, i)`; `readevents(rt)` and `readevents(path)`, lazy generators.
+    - Four-vectors are LorentzVectorHEP.jl 0.1.8 `LorentzVector`s (decision 11). They take the energy *first*, while GENIE stores (px, py, pz, E).
+    - `Event.xsec` is converted to GeV⁻², like the splines, so `ev.xsec == set[ev.interaction](Eν)`.
+    - The mother/daughter test exposed the DIS two-mothers quirk (§5).
+- [x] **M0.8 Docs and tests**
   - Tutorial `docs/src/tutorials/cross_sections.md`, built from the fixtures.
   - All M0 tests run with no GENIE installed.
+  - *Done 2026-12-11 (`00c241a`):*
+    - The tutorial is a plain Documenter page with `@example` blocks, run at every docs build, so a broken example fails the Docs workflow. It is live under "Tutorials" on the docs site. Plots wait for M2.6.
+    - The home page now says what works.
+    - The tests never call GENIE (only `gzip`), and CI has no GENIE: 613 tests in 12 files pass on Julia `lts` and `1`, on Ubuntu and macOS.
 
 **Done when:**
 - σ(E) matches `gspl2root` to about 10⁻⁶ relative.
 - The fixtures load into a DataFrame.
 - The tutorial builds in CI.
+
+*Met 2026-12-11:* σ(E) matches to about 7e-16; `gst` and rootracker load into DataFrames; the tutorial builds in the Docs workflow.
 
 ### M1 — Command-line orchestration (3–4 weeks)
 
@@ -492,6 +551,7 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
     - the target codes are valid
     - **the seed is mandatory**
   - `show(cfg)` prints the exact shell command, and `dryrun=true` only prints.
+  - Reuse M0: `Nucleus` already validates target codes, and `targetstring(::TargetMix)` renders `-t`.
 - [ ] **M1.5 Spline cache and generation** (`src/splines/cache.jl`, `generate.jl`)
   - **Cache key:** a hash of GENIE version, tune, generator list, probes, targets, emax and knots.
   - Files live in a Scratch.jl folder, with a TOML manifest beside each spline.
@@ -537,14 +597,15 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
   - Neutrino energy from the quasi-elastic formula, with M′ = M_n − E_b (binding energy as a parameter):
     E_QE = [2M′E_μ − (M′² + m_μ² − M_p²)] / [2(M′ − E_μ + p_μ cosθ_μ)].
   - Calorimetric energy reconstruction.
-  - Test against the `gst` columns.
+  - Test against the `gst` columns. Values computed from the final-state four-vectors should match `Q2`, `W`, `x`, `y` (the "experimental-like" ones), not `Q2s`, … (§5). Q² from the rootracker four-vectors already reproduced `gst` `Q2` in M0.7.
 - [ ] **M2.4 Topologies** (`src/events/topology.jl`): CC0π, CC1π±, CC1π⁰, CCNπ, NC0π, with **momentum thresholds as a parameter struct**, because every experiment defines them differently.
 - [ ] **M2.5 Rates and normalisation** (`src/rates.jl`): `rate(flux, σ, target, exposure)`, normalising generated samples to absolute counts, and flux-averaged cross sections.
+  - `TargetMix` weights are **mass fractions** (M0.2), and `totalxsec(set, probe, mix)` is σ per nucleon, Σ wᵢσᵢ/Aᵢ. So a rate is N_A × (target mass in g) × that σ × flux. A user who thinks in number fractions (e.g. "2 H per O") needs a conversion helper, or a clear error message.
 - [ ] **M2.6 Plots** (`ext/NuGENIEMakieExt.jl`): FHist.jl histograms, and Makie recipes for σ/E vs E by channel and for kinematic distributions.
 - [ ] **M2.7 Comparisons:** `compare(runA, runB, var)` for tune-vs-tune studies.
 - [ ] **M2.8 Export** (`ext/NuGENIEArrowExt.jl`): Arrow/Parquet, so Python colleagues can read the output.
 - [ ] **M2.9 Tutorials** (Literate.jl, built from the fixtures in CI):
-  - cross sections from splines
+  - cross sections from splines: exists since M0.8 as a plain Documenter page with `@example` blocks; add plots after M2.6. Decide then whether Literate.jl (tutorials also usable as scripts and notebooks) is worth the extra dependency.
   - generating and analysing events
   - a custom flux
   - comparing tunes
@@ -616,6 +677,10 @@ M0–M2 (the core) take about 2 months part-time. M3 is optional research work.
 
 Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability checks.
 
+**Pattern from M0:** GENIE's own numbers are computed once in the container, committed as reference files next to the fixtures (`make_references.sh`), and compared in the unit tests (`test_genie_reference.jl`). The physics validation then runs on every push without GENIE. Remake the references whenever the pinned GENIE version changes.
+
+**Status (2026-12-11):** 613 unit tests in 12 files, plus the Docs build, which runs every tutorial example.
+
 ---
 
 ## 11. Pitfalls and risks
@@ -627,9 +692,9 @@ Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability c
    - Develop GENIE runs in a Linux container (or on a lab machine with CVMFS/Spack).
    - The pure-Julia layers run natively on a Mac.
    - On Apple Silicon the container is `linux/amd64` running through Rosetta, because ROOT's Ubuntu binaries are x86_64 only. That works, but it is slower than native.
-4. **GENIE's native event file** (`NtpMCEventRecord`, which holds a `TClonesArray`) will probably defeat UnROOT. Read `rootracker` or NuHepMC instead.
+4. **GENIE's native event file** (`NtpMCEventRecord`, which holds a `TClonesArray`) defeats UnROOT. *Confirmed in M0.6:* "Object 'UnROOT.TObjArray' has 47 bytes; expected 3619". Read `rootracker` (or later NuHepMC) instead; M1's `generate` must therefore always run `gntpc` as well.
 5. **NuHepMC is shared by several generators** (GENIE, NuWro, NEUT, ACHILLES, MARLEY). A Julia reader with a common event model is worth more as its own package.
-6. **Units** in the spline XML are unverified. Settle them in M0.4 against `gspl2root`.
+6. **Units:** *settled in M0.4d.* Spline XML is GeV⁻² per nucleus, but the output files mix units (10⁻³⁸ cm², m, fm; §5). `GSTFile` and `RooTrackerFile` return the files' own units; `Event` converts the cross section to GeV⁻² (like the splines) and keeps the vertex in SI units. Every docstring states the unit.
 7. **Naming:** settled (§2).
 8. **GENIE version churn:** flags and config layouts change between releases. Pin versions and keep the compatibility table up to date.
 9. **Scope creep.** M3/M4 are optional; a solid M0–M2 is already a success.
@@ -641,6 +706,8 @@ Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability c
     - make free-nucleon splines first;
     - prefer downloading precomputed splines;
     - keep test fixtures small.
+12. **UnROOT.jl limits** (0.11.12): it can't read `TBits` (rootracker `EvtFlags`), reads a `TObjString` only through its `fString` sub-branch (`EvtCode`), and returns branches in hash order rather than file order. NuGENIE works around all three in `src/io/`. Recheck when UnROOT is updated.
+13. **GENIE event-record quirks:** DIS hadrons have two mothers but are listed as daughters of the first only; `gst` has two sets of kinematic variables (`Q2` vs `Q2s`); indices are 0-based with -1 for none (§5). Code that walks the record or compares kinematics must take these into account.
 
 ---
 
@@ -654,9 +721,12 @@ Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability c
 | 4 | Where GENIE runs during development | container / native Mac / lab machine | container first | ✅ decided 2026-12-03: Docker container via Colima (amd64 + Rosetta on Apple Silicon) |
 | 5 | GitHub hosting | personal account → JuliaHEP later | public personal repo; JuliaHEP later | ✅ decided 2026-12-02: public at `psevle/NuGENIE.jl` |
 | 6 | First physics test case | target, energy range, tune | pick one you'll use in real work | open |
-| 7 | Units | plain `Float64` + docs / Unitful.jl | plain `Float64` first; consider Unitful at the API edges | open |
+| 7 | Units | plain `Float64` + docs / Unitful.jl | plain `Float64` first; consider Unitful at the API edges | ✅ decided 2026-12-04: plain `Float64` in GENIE's natural units (GeV, GeV⁻²); constants in `NuGENIE.Units`; `to_1e38cm2` for display |
 | 8 | Minimum Julia version | current LTS / latest | current LTS | ✅ decided 2026-12-02: 1.10 (LTS); CI tests `lts` and `1` |
 | 9 | Licence | MIT / other | MIT | ✅ decided 2026-12-02: MIT |
+| 10 | Current and process types | `@enum` / Symbols | Symbols | ✅ decided 2026-12-07 (M0.4a): Symbols in `InteractionKey`, mirroring GENIE's names and open to new processes |
+| 11 | Four-vectors | LorentzVectorHEP.jl / StaticArrays / own type | LorentzVectorHEP.jl | ✅ decided 2026-12-11 (M0.7): LorentzVectorHEP 0.1.8 (JuliaHEP's type, with `energy`, `mass`, `pt`, …) |
+| 12 | Event file read by NuGENIE | `ghep` / `rootracker` / `gst` | `rootracker` for full events, `gst` for summaries | ✅ decided 2026-12-11 (M0.6): `ghep` can't be read (pitfall 4) |
 
 ---
 
@@ -665,8 +735,11 @@ Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability c
 1. ~~P0.1: message the GENIE developers and post in JuliaHEP.~~ Deferred.
 2. ~~P0.2: write the package skeleton by hand.~~ Done 2026-12-02.
 3. ~~P0.3–P0.5: GitHub remote, CI and docs.~~ Done 2026-12-02.
-4. ~~P0.6: container.~~ Done 2026-12-03. **Next: P0.7, the fixtures**, then P0.8 (reading).
-5. M0.1: `src/pdg.jl` with its tests.
+4. ~~P0.6: container.~~ Done 2026-12-03.
+5. ~~P0.7: fixtures.~~ Done 2026-12-04.
+6. ~~M0.1–M0.8: the pure-Julia core.~~ Done 2026-12-04 to 2026-12-11.
+7. **Next: M1.1**, `src/run/locate.jl`: find a GENIE install (here the container) and read its version, tunes and generator lists.
+8. Before M1.5 (spline downloads): revisit P0.1, contacting the GENIE developers.
 
 ---
 
@@ -712,3 +785,18 @@ Use Aqua.jl for package-quality checks; JET.jl is optional, for type-stability c
   - Decisions 2–4 settled (GENIE `R-3_08_00`, Pythia 8, container via Colima).
   - Pitfalls 10–11 added (GENIE build quirks #441/#570; slow single-threaded `gmkspl`).
   - Notes added to M1.3 (`--platform linux/amd64`), M1.8 (publish the image) and M3.8 (`--no-as-needed`).
+- **2026-12-04:**
+  - P0.7 done: fixtures for ¹⁶O, tune `G18_02a_00_000`, 1000 ν_μ CC events. **P0 complete** (P0.1 deferred, P0.8 open).
+  - M0.1–M0.3 done: `Nucleus`/`pdgcode`, `TargetMix` (mass fractions), `NuGENIE.Units`.
+  - Decision 7 settled: plain `Float64` in natural units.
+- **2026-12-07:**
+  - M0.4 done in four steps: `InteractionKey`, the streaming XML reader, `XSecSpline`/`SplineSet`/`totalxsec`, and validation against GENIE (bit for bit vs `Spline::Evaluate`, 7e-16 vs `gspl2root`).
+  - Units question settled (pitfall 6): GeV⁻² per nucleus. Decision 10 settled: Symbols for current and process.
+  - GENIE reference values added to the fixtures (`make_references.sh`).
+- **2026-12-11:**
+  - M0.5–M0.8 done: `GSTFile`, `RooTrackerFile` (shared `AbstractTreeFile`), `GHepStatus`/`Particle`/`Event`/`readevents`, and the cross-section tutorial. **M0 complete**: 613 tests, all without GENIE.
+  - Pitfall 4 confirmed (`ghep` unreadable); pitfalls 12–13 added (UnROOT limits, event-record quirks).
+  - Decisions 11–12 settled (LorentzVectorHEP; rootracker and gst as the event formats).
+  - §5 extended: all 12 status codes, `Q2` vs `Q2s`, units of the output files, event-record conventions. §7 and §8 updated to match the code.
+  - Working agreement (§1) updated to the practice since M0.4: complete drafts in chat, and Claude edits outside `PLAN.md`/`CLAUDE.md` only with explicit permission.
+  - Notes added to M1.4, M2.3, M2.5 (mass fractions) and M2.9.
