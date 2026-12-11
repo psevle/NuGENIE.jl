@@ -19,4 +19,5 @@ using Aqua
     include("test_interpolation.jl")
     include("test_splineset.jl")
     include("test_genie_reference.jl")
+    include("test_gst.jl")
 end

@@ -9,6 +9,8 @@ Julia configurations, and provides event-analysis helpers.
 module NuGENIE
 
 import EzXML
+import Tables
+import UnROOT
 
 # Source files are included here as they are written
 include("pdg.jl")
@@ -18,6 +20,7 @@ include("splines/keys.jl")
 include("splines/xml.jl")
 include("splines/interpolation.jl")
 include("splines/splineset.jl")
+include("io/gst.jl")
 
 # The public API is exported here, e.g.:
 export Nucleus, pdgcode, isnucleus
@@ -26,5 +29,6 @@ export to_1e38cm2, from_1e38cm2
 export InteractionKey, interactionstring
 export SplineFile, SplineRecord, readsplinexml
 export XSecSpline, SplineSet, XSecSum, totalxsec
+export GSTFile
 
 end # module NuGENIE
