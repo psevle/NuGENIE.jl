@@ -39,3 +39,6 @@ Exact commands: see `make_fixtures.sh` and `make_references.sh`.
 - Recreated ROOT files have identical events but differ by a few hundred bytes
   (ROOT stores a creation time and unique IDs), so git sees them as changed.
   Regenerate only on purpose, e.g. when the pinned GENIE version changes.
+- `numu_O16_CC.ghep.root` can't be read in Julia: it stores the whole C++ objects
+  (`genie::NtpMCEventRecord`), which UnROOT.jl can't decode.
+  NuGENIE reads its `gst` and `rootracker` conversions instead.

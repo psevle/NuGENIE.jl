@@ -1,7 +1,7 @@
 # Reading GENIE gst files: the flat summary tree, one row per event, made with
 #   gntpc -i gntp.<run>.ghep.root -f gst
-# Read lazily through UnROOT.jl: a branch is read from disk the first time it is
-# used. The branches are defined in GENIE's src/Apps/gNtpConv.cxx (ConvertToGST)
+# Read lazily through UnROOT.jl; the table methods are in trees.jl. The branches
+# are defined in GENIE's src/Apps/gNtpConv.cxx (ConvertToGST).
 
 const GST_TREE = "gst"
 
@@ -66,43 +66,11 @@ julia> collect(gst[1].pdgf)           # final-state hadrons of the first event: 
   211
 ```
 """
-struct GSTFile{T<:UnROOT.LazyTree}
+struct GSTFile{T<:UnROOT.LazyTree} <: AbstractTreeFile
     path::String
     tree::T
     branches::Vector{Symbol}        # the branch names, in file order
 end
 
-function GSTFile(path::AbstractString; branches = nothing)
-    file = UnROOT.ROOTFile(path)
-    haskey(file, GST_TREE) || throw(ArgumentError(
-        "no tree \"$GST_TREE\" in $path; a gst file is made with `gntpc -f gst`"))
-    tree = branches === nothing ? UnROOT.LazyTree(file, GST_TREE) :
-                                  UnROOT.LazyTree(file, GST_TREE, branches)
-    # UnROOT orders the branches its own way; keep the order of the file instead
-    loaded = propertynames(tree)
-    inorder = [Symbol(name) for name in keys(file[GST_TREE]) if Symbol(name) in loaded]
-    return GSTFile(String(path), tree, inorder)
-end
-
-# gst.Ev gives a branch: getproperty is redefined for that, so inside these methods
-# the structure's own fields are reached with getfield instead.
-Base.getproperty(gst::GSTFile, name::Symbol) = getproperty(getfield(gst, :tree), name)
-Base.propertynames(gst::GSTFile) = getfield(gst, :branches)
-
-Base.length(gst::GSTFile) = length(getfield(gst, :tree))
-Base.getindex(gst::GSTFile, i::Integer) = getfield(gst, :tree)[i]
-Base.iterate(gst::GSTFile, state...) = iterate(getfield(gst, :tree), state...)
-
-function Base.show(io::IO, gst::GSTFile)
-    print(io, "GSTFile(\"", basename(getfield(gst, :path)), "\", ", length(gst),
-          " events, ", length(getfield(gst, :branches)), " branches)")
-end
-
-# Tables.jl: a table with column access, so DataFrame(gst) and other sinks work
-Tables.istable(::Type{<:GSTFile}) = true
-Tables.columnaccess(::Type{<:GSTFile}) = true
-
-function Tables.columns(gst::GSTFile)
-    columns = Tables.columns(getfield(gst, :tree))  # a NamedTuple, in UnROOT's order
-    return columns[Tuple(getfield(gst, :branches))] # the same columns, in file order
-end
+GSTFile(path::AbstractString; branches = nothing) = 
+    GSTFile(String(path), _opentree(path, GST_TREE, branches)...)
