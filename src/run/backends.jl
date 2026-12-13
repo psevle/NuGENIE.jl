@@ -1,13 +1,13 @@
-# Backends: where GENIE's program runs
+# Backends: where GENIE's programs runs
 #
-# NuGENIE builds GENIE commands as Julia commands (Cmd), e..g `gevgen -n 1000 ...`.
+# NuGENIE builds GENIE commands as Julia commands (Cmd), e.g. `gevgen -n 1000 ...`.
 # A backend decides where they run: on this machine (LocalBackend) or in a container
 # (ContainerBackend). command(backend, cmd) gives the command that actually runs.
 
 """
     AbstractBackend
 
-Where GENIE's program runs. Each backend has a method of
+Where GENIE's programs runs. Each backend has a method of
 [`command(backend, cmd; workdir)`](@ref NuGENIE.command).
 
 See also [`LocalBackend`](@ref), [`ContainerBackend`](@ref).
@@ -17,7 +17,7 @@ abstract type AbstractBackend end
 """
     LocalBackend()
 
-Runs GENIE's program directly on this machine, in the current environment: they
+Runs GENIE's programs directly on this machine, in the current environment: they
 must be in the `PATH`, with `GENIE` and the library paths set.
 """
 struct LocalBackend <: AbstractBackend end
@@ -25,7 +25,7 @@ struct LocalBackend <: AbstractBackend end
 """
     ContainerBackend(image; runtime = "docker", platform = "linux/amd64")
 
-Runs GENIE's program in a container made form `image`: a new container for each
+Runs GENIE's programs in a container made from `image`: a new container for each
 command, removed when the command ends.
 
 - `runtime`: the container program, `"docker"` (also with Colima) or `"podman"`,
@@ -54,7 +54,7 @@ const CONTAINER_WORKDIR = "/work"
 """
     NuGENIE.command(backend, cmd; workdir = nothing) -> Cmd
 
-The command that runs `cmd` on `backend`, in the folder `workdir` in one is given
+The command that runs `cmd` on `backend`, in the folder `workdir` if one is given
 (it must exist).
 
 | Backend | Result |
