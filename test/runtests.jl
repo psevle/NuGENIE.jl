@@ -23,4 +23,5 @@ using Aqua
     include("test_gst.jl")
     include("test_rootracker.jl")
     include("test_events.jl")
+    include("test_backends.jl")
 end
