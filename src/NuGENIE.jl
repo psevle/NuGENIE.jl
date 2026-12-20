@@ -30,6 +30,8 @@ include("events/types.jl")
 include("run/env.jl")
 include("run/backends.jl")
 include("run/locate.jl")
+include("config.jl")
+include("run/cli.jl")
 include("run/execute.jl")
 
 # The public API is exported here, e.g.:
@@ -51,5 +53,6 @@ export GENIEEnvironment
 export LocalBackend, ContainerBackend
 export GENIEInstall, hastune
 export GENIEError
+export GenerationConfig
 
 end # module NuGENIE

@@ -179,11 +179,14 @@ function writeflux(flux::HistFlux, workdir::AbstractString)
     return path
 end
 
-function writeflux(flux::FluxFile, workdir::AbstractString)
-    path = joinpath(_checkdir(workdir), basename(flux.path))
-    # cp refuses to copy a file onto itself, as when it's already in the work folder
-    samefile(flux.path, path) || cp(flux.path, path; force = true)
-    return path
+writeflux(flux::FluxFile, workdir::AbstractString) = _copyinto(flux.path, workdir)
+
+# Copies the file at `path` into the folder `dir`, which must exist, and returns the
+# copy's path. cp refuses to copy a file onto itself, so a file already there stays.
+function _copyinto(path, dir)
+    dest = joinpath(_checkdir(dir), basename(path))
+    samefile(path, dest) || cp(path, dest; force = true)
+    return dest
 end
 
 # The points gevgen gets for a HistFlux: each bin's centre, and the outer edges with

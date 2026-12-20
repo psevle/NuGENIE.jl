@@ -60,6 +60,9 @@ TargetMix(pairs::Pair...; normalize::Bool=false) =
 
 TargetMix(target::Union{Nucleus,Symbol,Integer}) = TargetMix(target => 1.0)
 
+# Already a mix: returned as it is, so TargetMix(target) works for any target
+TargetMix(mix::TargetMix) = mix
+
 # Iteration: `for (nucleus, weight) in mix`, `collect(mix)`, `length(mix)`.
 Base.iterate(mix::TargetMix, state...) = iterate(mix.components, state...)
 Base.length(mix::TargetMix) = length(mix.components)
