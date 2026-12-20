@@ -16,11 +16,29 @@ abstract type AbstractBackend end
 
 """
     LocalBackend()
+    LocalBackend(env::GENIEEnvironment)
 
-Runs GENIE's programs directly on this machine, in the current environment: they
-must be in the `PATH`, with `GENIE` and the library paths set.
+Runs GENIE's programs directly on this machine.
+
+- `LocalBackend()`: in the current environment, so GENIE must be set up already
+  (`GENIE` set, its programs on the `PATH`, the library path set).
+- `LocalBackend(env)`: each command also gets the variables for the install `env`
+  describes (see [`GENIEEnvironment`](@ref)). Julia's own `ENV` stays as it is.
+
+!!! note "macOS"
+    macOS removes `DYLD_LIBRARY_PATH` from the environment of its own programs,
+    such as `/bin/sh` and everything they start. NuGENIE starts GENIE's programs
+    directly, so the variable gets to them; wrapped in `sh -c` it wouldn't.
 """
-struct LocalBackend <: AbstractBackend end
+struct LocalBackend <: AbstractBackend
+    env::Union{GENIEEnvironment,Nothing}
+end
+
+LocalBackend() = LocalBackend(nothing)
+
+Base.show(io::IO, backend::LocalBackend) =
+    backend.env === nothing ? print(io, "LocalBackend()") :
+                              print(io, "LocalBackend(", backend.env, ")")
 
 """
     ContainerBackend(image; runtime = "docker", platform = "linux/amd64")
@@ -76,8 +94,11 @@ julia> NuGENIE.command(backend, `genie-config --version`)
 """
 function command end
 
-function command(::LocalBackend, cmd::Cmd;
+function command(backend::LocalBackend, cmd::Cmd;
                  workdir::Union{AbstractString,Nothing} = nothing)
+    if backend.env !== nothing
+        cmd = addenv(cmd, environment(backend.env)...)
+    end
     workdir === nothing && return cmd
     return Cmd(cmd; dir = _checkdir(workdir))
 end

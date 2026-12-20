@@ -26,6 +26,7 @@ include("io/trees.jl")
 include("io/gst.jl")
 include("io/rootracker.jl")
 include("events/types.jl")
+include("run/env.jl")
 include("run/backends.jl")
 include("run/locate.jl")
 
@@ -43,6 +44,7 @@ export GHepStatus, UndefinedStatus, InitialState, StableFinalState, Intermediate
        PreDecayResonantState, HadronInTheNucleus, FinalStateNuclearRemnant,
        NucleonClusterTarget
 export Particle, Event, readevents
+export GENIEEnvironment
 export LocalBackend, ContainerBackend
 export GENIEInstall, hastune
 
