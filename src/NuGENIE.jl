@@ -27,6 +27,7 @@ include("io/gst.jl")
 include("io/rootracker.jl")
 include("events/types.jl")
 include("run/backends.jl")
+include("run/locate.jl")
 
 # The public API is exported here, e.g.:
 export Nucleus, pdgcode, isnucleus
@@ -43,5 +44,6 @@ export GHepStatus, UndefinedStatus, InitialState, StableFinalState, Intermediate
        NucleonClusterTarget
 export Particle, Event, readevents
 export LocalBackend, ContainerBackend
+export GENIEInstall, hastune
 
 end # module NuGENIE

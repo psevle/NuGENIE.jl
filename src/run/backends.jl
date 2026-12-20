@@ -1,4 +1,4 @@
-# Backends: where GENIE's programs runs
+# Backends: where GENIE's programs run
 #
 # NuGENIE builds GENIE commands as Julia commands (Cmd), e.g. `gevgen -n 1000 ...`.
 # A backend decides where they run: on this machine (LocalBackend) or in a container
