@@ -1,8 +1,8 @@
-# What GENIE install is and has: versions, programs, tunes, generator lists
+# What a GENIE install is and has: versions, programs, tunes, generator lists
 #
 # Everything is asked through a backend with ordinary commands (printenv, ls, find,
 # cat, genie-config, root-config), so the same code works for a local install and
-# for one in a container. Paths here are as teh backend sees them, e.g. /opt/genie/ in
+# for one in a container. Paths here are as the backend sees them, e.g. /opt/genie/ in
 # the container, so they're joined as strings ("$path/config"), not with joinpath.
 
 """
@@ -21,7 +21,7 @@ is made (about a second in a container).
 | `tunes` | `[Tune("AR23_20i_00_000"), …]` | the tunes in `\$GENIE/config`; see [`hastune`](@ref) |
 | `generatorlists` | `["Default", "CC", "CCQE", …]` | names for `--event-generator-list` |
 
-With `LocalBackend()`, `GENIE` must be a set and GENIE's and ROOT's programs must be
+With `LocalBackend()`, `GENIE` must be set and GENIE's and ROOT's programs must be
 on the `PATH`. Throws an error if a command fails: GENIE isn't installed, the image
 doesn't exist, Docker isn't running...
 
@@ -93,7 +93,7 @@ function hastune(install::GENIEInstall, tune)
 end
 
 # The output of `cmd` run on `backend`, without the final newline, as a String
-# (readchop gives a SubString). If it can't be run or fails, an error that says
+# (readchomp gives a SubString). If it can't be run or fails, an error that says
 # what was run where.
 function _output(backend::AbstractBackend, cmd::Cmd)
     try
@@ -104,8 +104,8 @@ function _output(backend::AbstractBackend, cmd::Cmd)
     end
 end
 
-# THe tune is a list of folders under `config`, one path per line, as `find` gives:
-# config/<CMD>/ holds the untuned tune <CMC>_00_000, config/<CMD>/<tune>/ a tuned one.
+# The tunes are a list of folders under `config`, one path per line, as `find` gives:
+# config/<CMC>/ holds the untuned tune <CMC>_00_000, config/<CMC>/<tune>/ a tuned one.
 function _parse_tunes(dirs::AbstractString, config::AbstractString)
     tunes = Tune[]
     for dir in split(dirs, '\n'; keepempty = false)

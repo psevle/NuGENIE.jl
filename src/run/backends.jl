@@ -7,7 +7,7 @@
 """
     AbstractBackend
 
-Where GENIE's programs runs. Each backend has a method of
+Where GENIE's programs run. Each backend has a method of
 [`command(backend, cmd; workdir)`](@ref NuGENIE.command).
 
 See also [`LocalBackend`](@ref), [`ContainerBackend`](@ref).

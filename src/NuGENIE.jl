@@ -29,6 +29,7 @@ include("events/types.jl")
 include("run/env.jl")
 include("run/backends.jl")
 include("run/locate.jl")
+include("run/execute.jl")
 
 # The public API is exported here, e.g.:
 export Nucleus, pdgcode, isnucleus
@@ -47,5 +48,6 @@ export Particle, Event, readevents
 export GENIEEnvironment
 export LocalBackend, ContainerBackend
 export GENIEInstall, hastune
+export GENIEError
 
 end # module NuGENIE
