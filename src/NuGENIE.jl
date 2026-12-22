@@ -12,6 +12,11 @@ import EzXML
 import LorentzVectorHEP
 import Tables
 import UnROOT
+import TOML
+
+using Dates: now, UTC
+using SHA: sha256
+using Scratch: @get_scratch!
 
 # Source files are included here as they are written
 include("pdg.jl")
@@ -31,6 +36,7 @@ include("run/env.jl")
 include("run/backends.jl")
 include("run/locate.jl")
 include("config.jl")
+include("splines/cache.jl")
 include("run/cli.jl")
 include("run/execute.jl")
 

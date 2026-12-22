@@ -29,6 +29,7 @@ using Aqua
     include("test_env.jl")
     include("test_execute.jl")
     include("test_config.jl")
+    include("test_cache.jl")
 
     # Tests that run GENIE in its container (nugenie/genie:3.08.00). Opt in with
     #   NUGENIE_INTEGRATION=1 julia --project -e 'using Pkg; Pkg.test()'
