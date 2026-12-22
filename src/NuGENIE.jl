@@ -53,6 +53,6 @@ export GENIEEnvironment
 export LocalBackend, ContainerBackend
 export GENIEInstall, hastune
 export GENIEError
-export GenerationConfig
+export GenerationConfig, SplineConfig, ConvertConfig
 
 end # module NuGENIE

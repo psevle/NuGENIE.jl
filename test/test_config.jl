@@ -67,3 +67,89 @@
         @test_throws ArgumentError NuGENIE.checkconfig(notune, cfg)
     end
 end
+
+@testset "Spline and convert configs" begin
+    xsec = joinpath(pkgdir(NuGENIE), "test", "fixtures", "xsec_O16_numu_CC.xml")
+    install = GENIEInstall(LocalBackend(), "/opt/genie", v"3.8.0", v"6.34.0", String[],
+                           [Tune("G18_02a_00_000")], ["Default", "CCQE"])
+
+    @testset "SplineConfig" begin
+        good = (probes = [:numu, :numubar], targets = [:O16, :H1], tune = "G18_02a_00_000",
+                emax = 10, seed = 1)
+        config(; changes...) = SplineConfig(; good..., changes...)
+        cfg = config()
+        @test cfg.probes == [-14, 14]                        # sorted
+        @test cfg.targets == [1000010010, 1000080160]
+        @test (cfg.nknots, cfg.generatorlist, cfg.inputsplines) == (nothing, "Default", nothing)
+        @test NuGENIE.outputfile(cfg) == "xsec_splines.xml"
+        @test config(probes = :numu).probes == [14]          # one probe
+        @test config(probes = [14, 14]).probes == [14]       # duplicates dropped
+        @test config(targets = WATER).targets == [1000010010, 1000080160]
+        @test config(targets = Nucleus(18, 40)).targets == [1000180400]
+        @test NuGENIE.checkconfig(install, cfg) === cfg
+
+        @test_throws UndefKeywordError SplineConfig(probes = :numu, targets = :O16,
+                                                    tune = "G18_02a_00_000", emax = 10)
+        @test_throws ArgumentError config(seed = 0)
+        @test_throws ArgumentError config(probes = Symbol[])
+        @test_throws ArgumentError config(probes = [14, 11])   # an electron
+        @test_throws ArgumentError config(targets = :numu)     # not a nucleus
+        @test_throws ArgumentError config(emax = 0)
+        @test_throws ArgumentError config(nknots = 0)
+        @test_throws ArgumentError config(output = "xsec.txt")
+        @test_throws ArgumentError config(output = "splines/xsec.xml")
+        @test_throws ArgumentError config(inputsplines = xsec, tune = "G18_10a_02_11b")
+
+        @test Cmd(cfg).exec == ["gmkspl", "-p", "-14,14", "-t", "1000010010,1000080160",
+                                "-e", "10.0", "--tune", "G18_02a_00_000",
+                                "--event-generator-list", "Default",
+                                "--seed", "1", "-o", "xsec_splines.xml"]
+        full = config(nknots = 100, inputsplines = xsec, output = "xsec.xml")
+        @test Cmd(full).exec == ["gmkspl", "-p", "-14,14", "-t", "1000010010,1000080160",
+                                 "-e", "10.0", "-n", "100", "--tune", "G18_02a_00_000",
+                                 "--event-generator-list", "Default",
+                                 "--input-cross-sections", "xsec_O16_numu_CC.xml",
+                                 "--seed", "1", "-o", "xsec.xml"]
+        dir = mktempdir()
+        @test NuGENIE.writeinputs(full, dir) == dir
+        @test isfile(joinpath(dir, "xsec_O16_numu_CC.xml"))
+    end
+
+    @testset "ConvertConfig" begin
+        gen = GenerationConfig(probe = :numu, target = :O16, flux = Mono(1),
+                               tune = "G18_02a_00_000", splines = xsec, nevents = 5,
+                               seed = 1, runnumber = 3)
+        @test NuGENIE.outputfile(gen) == "gntp.3.ghep.root"
+        cfg = ConvertConfig(gen)
+        @test (cfg.events, cfg.format) == ("gntp.3.ghep.root", :gst)
+        @test NuGENIE.outputfile(cfg) == "gntp.3.gst.root"
+        @test NuGENIE.outputfile(ConvertConfig(gen; format = :rootracker)) == "gntp.3.gtrac.root"
+        @test Cmd(cfg).exec == ["gntpc", "-i", "gntp.3.ghep.root", "-f", "gst",
+                                "-o", "gntp.3.gst.root"]
+        @test NuGENIE.checkconfig(install, cfg) === cfg
+        @test_throws ArgumentError ConvertConfig("events.root")
+        @test_throws ArgumentError ConvertConfig("out/gntp.3.ghep.root")
+        @test_throws ArgumentError ConvertConfig(gen; format = :t2k_rootracker)
+
+        # The event file must be in the work folder already
+        dir = mktempdir()
+        @test_throws ArgumentError NuGENIE.writeinputs(cfg, dir)
+        touch(joinpath(dir, "gntp.3.ghep.root"))
+        @test NuGENIE.writeinputs(cfg, dir) == dir
+    end
+
+    @testset "Dry runs" begin
+        # Only prints the command, quoted as for a shell: nothing runs, nothing is checked
+        cfg = ConvertConfig("my events.ghep.root")
+        printed = mktemp() do path, io
+            redirect_stdout(io) do
+                @test NuGENIE.run!(LocalBackend(), cfg; workdir = "nowhere",
+                                   dryrun = true) === nothing
+            end
+            close(io)
+            read(path, String)
+        end
+        @test printed == "gntpc -i 'my events.ghep.root' -f gst -o 'my events.gst.root'\n"
+        @test startswith(repr(MIME"text/plain"(), cfg), "ConvertConfig for gntpc:\n  gntpc")
+    end
+end
