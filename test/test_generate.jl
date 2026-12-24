@@ -13,7 +13,7 @@ end
 
 @testset "Getting splines" begin
     xsec = joinpath(pkgdir(NuGENIE), "test", "fixtures", "xsec_O16_numu_CC.xml")
-    cfg = SplineConfig(probes = :numu, targets = :O16, tune = "G18_02a_00_000", emax = 10,
+    cfg = SplineConfig(probes = :numu, targets = :H1, tune = "G18_02a_00_000", emax = 10,
                        seed = 1, generatorlist = "CC", output = "xsec.xml")
     install(backend; lists = ["CC"]) =
         GENIEInstall(backend, "/opt/genie", v"3.8.0", v"6.34.0", String[],
@@ -53,12 +53,15 @@ end
 struct StandInGmkspl <: NuGENIE.AbstractBackend
     none::Vector{String}
     broken::Vector{String}
-    asked::Vector{String}      # the probes and targets asked for
+    asked::Vector{String}       # the probes and targets asked for
+    given::Vector{String}       # those that came with input splines
 end
+StandInGmkspl(; none = [], broken = []) = StandInGmkspl(none, broken, [], [])
 
 function NuGENIE.command(backend::StandInGmkspl, cmd::Cmd; workdir = nothing)
     probe, target = cmd.exec[3], cmd.exec[5]
     push!(backend.asked, "$probe $target")
+    "--input-cross-sections" in cmd.exec && push!(backend.given, "$probe $target")
     target in backend.broken && return Cmd(`sh -c 'echo no luck; exit 1'`; dir = workdir)
     spline = """
           <genie_tune name="G18_02a_00_000">
@@ -81,47 +84,59 @@ end
                                            emax = 10, seed = 1, generatorlist = "CCQE")
     # What a spline file has, as (probe, target) pairs
     pairs(path) = sort(unique((s.key.probe, s.key.target) for s in readsplinexml(path).splines))
-    O16, Ar40, H1 = 1000080160, 1000180400, 1000010010
+    O16, Ar40, H1, n = 1000080160, 1000180400, 1000010010, 1000000010
     quiet(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger())
 
     @testset "One gmkspl each, then merged" begin
         dir = mktempdir()
-        backend = StandInGmkspl([], [], [])
+        backend = StandInGmkspl()
         genie = install(backend)
         cfg = config([:numu, :numubar], [:O16, :Ar40])
         path = quiet(() -> getsplines(genie, cfg; dir, jobs = 2))
         @test pairs(path) == [(-14, O16), (-14, Ar40), (14, O16), (14, Ar40)]
         @test length(readsplinexml(path).splines) == 4
-        @test sort(backend.asked) == sort(["-14 $O16", "-14 $Ar40", "14 $O16", "14 $Ar40"])
-        @test length(readdir(dir)) == 5                   # four parts, and all of them
 
-        # Parts are used again
+        # Free nucleons first, then the nuclei, which are given their splines
+        nuclei = ["-14 $O16", "-14 $Ar40", "14 $O16", "14 $Ar40"]
+        @test sort(backend.asked[1:4]) == ["-14 $n", "-14 $H1", "14 $n", "14 $H1"]
+        @test sort(backend.asked[5:end]) == nuclei
+        @test sort(backend.given) == nuclei
+
+        # Parts are used again, and so are the free nucleons
         quiet(() -> getsplines(genie, config(:numu, :Ar40); dir))
-        @test length(backend.asked) == 4
+        @test length(backend.asked) == 8
         quiet(() -> getsplines(genie, config(:numu, [:O16, :Ar40, :C12]); dir))
-        @test last(backend.asked) == "14 1000060120" && length(backend.asked) == 5
+        @test backend.asked[9:end] == ["14 1000060120"]
+        @test !any(startswith("running_"), readdir(dir))
         @test_throws ArgumentError getsplines(genie, config(:nue, :O16); dir, jobs = 0)
     end
 
     @testset "Continuing after a failure" begin
         dir = mktempdir()
-        backend = StandInGmkspl([], [string(O16)], [])
+        backend = StandInGmkspl(broken = [string(O16)])
         cfg = config(:numu, [:O16, :Ar40])
         @test_throws GENIEError quiet(() -> getsplines(install(backend), cfg; dir))
-        @test length(backend.asked) == 2                  # argon was done all the same
+        @test last(backend.asked) == "14 $Ar40"           # argon was done all the same
 
         empty!(backend.broken)
+        empty!(backend.asked)
         path = quiet(() -> getsplines(install(backend), cfg; dir))
         @test pairs(path) == [(14, O16), (14, Ar40)]
-        @test backend.asked[3:end] == ["14 $O16"]
+        @test backend.asked == ["14 $O16"]
     end
 
     @testset "Nothing to compute" begin
         dir = mktempdir()
-        genie = install(StandInGmkspl([string(H1)], [], []))
+        genie = install(StandInGmkspl(none = [string(H1)]))
         path = quiet(() -> getsplines(genie, config(:numu, WATER); dir))
         @test pairs(path) == [(14, O16)]
         @test_throws ArgumentError quiet(() -> getsplines(genie, config(:numu, :H1); dir))
+
+        # No free-nucleon splines at all, as for MEC: the nucleus goes without
+        backend = StandInGmkspl(none = [string(n), string(H1)])
+        path = quiet(() -> getsplines(install(backend), config(:nue, :O16); dir))
+        @test pairs(path) == [(12, O16)]
+        @test isempty(backend.given)
     end
 end
 

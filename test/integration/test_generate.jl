@@ -24,3 +24,22 @@ end
     found = Set((s.key.probe, s.key.target) for s in readsplinexml(path).splines)
     @test found == Set([(14, neutron), (-14, 1000010010)])
 end
+
+@testset "Events on water" begin
+    genie = GENIEInstall(ContainerBackend("nugenie/genie:3.08.00"))
+    dir = mktempdir(mkpath(joinpath(pkgdir(NuGENIE), "output")))
+    common = (tune = "G18_02a_00_000", seed = 1, generatorlist = "CCQE")
+
+    # ν_μ CCQE: free nucleons, then ¹⁶O; ¹H has none. About a minute.
+    path = getsplines(genie, SplineConfig(; probes = :numu, targets = WATER, emax = 1,
+                                          common...); dir, jobs = 2)
+    @test unique(s.key.target for s in readsplinexml(path).splines) == [1000080160]
+
+    gen = @test_logs (:warn,) GenerationConfig(; probe = :numu, target = WATER,
+                                               flux = Mono(1), splines = path, nevents = 5,
+                                               common...)
+    workdir = mktempdir(dir)
+    NuGENIE.run!(genie.backend, gen; workdir)
+    gst = NuGENIE.run!(genie.backend, ConvertConfig(gen); workdir)
+    @test all(==(1000080160), GSTFile(gst).tgt)
+end

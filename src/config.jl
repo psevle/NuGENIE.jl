@@ -37,7 +37,8 @@ Checked when built:
 - the spline file was made with `tune`, and has splines for the probe on every
   target, up to the flux's highest energy. Otherwise `gevgen` computes the missing
   cross sections itself (minutes to hours), and above the splines' energies it loops
-  forever without generating an event.
+  forever without generating an event. A proton or neutron in a mix may lack
+  splines, with warning: it may have no such interactions.
 
 The GENIE install that runs it must also have its tune and generator list: see
 [`NuGENIE.checkconfig`](@ref).
@@ -82,9 +83,16 @@ function _checksplines(path, probe, mix, tune, flux)
     for (nucleus, _) in mix
         target = pdgcode(nucleus)
         splines = filter(s -> s.key.probe == probe && s.key.target == target, file.splines)
-        isempty(splines) &&
+        if isempty(splines)
+            # A single nucleon can have no interaction at all: ν_μ CCQE on ¹H, say
+            if nucleus.A == 1 && length(mix) > 1
+                @warn "No splines for probe $probe on $target. That's right if it has no " *
+                      "such interactions; if it has, GENIE computes them itself, slowly" path
+                continue
+            end
             throw(ArgumentError("$path has no splines for probe $probe on target " *
                                 "$target: GENIE would compute them itself"))
+        end
         top = minimum(s -> last(s.energies), splines)
         emax <= top ||
             throw(ArgumentError("the flux reaches $emax GeV, but the splines for target " *

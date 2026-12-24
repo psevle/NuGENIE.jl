@@ -34,7 +34,10 @@
         @test_throws ArgumentError config(splines = joinpath(mktempdir(), "missing.xml"))
         @test_throws ArgumentError config(tune = "G18_10a_02_11b")
         @test_throws ArgumentError config(probe = :numubar)
-        @test_throws ArgumentError config(target = WATER)     # no splines for ¹H
+        @test_throws ArgumentError config(target = :Ar40)
+        @test_throws ArgumentError config(target = :H1)
+        # In a mix, a nucleon without splines may have no interactions: only a warning
+        @test (@test_logs (:warn,) config(target = WATER)).target == WATER
         @test_throws ArgumentError config(flux = Mono(20))
         @test_throws ArgumentError config(flux = FormulaFlux("x", 0.5, 20))
     end
@@ -108,7 +111,7 @@ end
         @test Cmd(full).exec == ["gmkspl", "-p", "-14,14", "-t", "1000010010,1000080160",
                                  "-e", "10.0", "-n", "100", "--tune", "G18_02a_00_000",
                                  "--event-generator-list", "Default",
-                                 "--input-cross-sections", "xsec_O16_numu_CC.xml",
+                                 "--input-cross-sections", "xsec_O16_numu_CC.xml", "--no-copy",
                                  "--seed", "1", "-o", "xsec.xml"]
         dir = mktempdir()
         @test NuGENIE.writeinputs(full, dir) == dir

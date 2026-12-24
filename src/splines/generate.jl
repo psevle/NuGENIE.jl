@@ -3,6 +3,10 @@
 # gmkspl uses one processor, and writes its file only when all its splines are done. So
 # each probe and target gets a gmkspl of its own: they run side by side, and each result
 # goes into the cache at once. After an interruption, only the missing ones are computed.
+#
+# Free nucleons come first. For resonances, gmkspl gets a nucleus' cross sections from
+# those of free nucleons, and computes these itself if it isn't given them: for ν_μ on
+# ¹⁶O up to 2 GeV that took 16 minutes, against 2 seconds when they were given.
 
 """
     getsplines(install::GENIEInstall, cfg::SplineConfig; jobs = 1,
@@ -15,6 +19,9 @@ The path of the spline file for `cfg`, ready for a [`GenerationConfig`](@ref) or
 Each probe and target is computed and stored on its own, up to `jobs` at a time, then
 all are merged into one file. So if it's interrupted, or one fails, calling it again
 continues from there. `jobs` doesn't change the result: every `gmkspl` gets `cfg`'s seed.
+
+Free protons and neutrons are computed first, because they make nuclei much faster,
+unless `cfg` has `inputsplines` of its own.
 
 Each `gmkspl` runs in a new folder in `dir`, named in a message, where you can follow
 its log. The folder is deleted when it succeeds, and kept if it fails.
@@ -35,32 +42,66 @@ function getsplines(install::GENIEInstall, cfg::SplineConfig; jobs::Integer = 1,
     found === nothing || return found
     checkconfig(install, cfg)
 
-    parts = _parts(cfg)
+    if cfg.inputsplines === nothing && !all(_isnucleon, cfg.targets)
+        free = _freenucleons(install, cfg, jobs, dir)
+    else
+        free = Dict{Int,Union{String,Nothing}}()
+    end
+    parts = [_part(cfg, probe, target; inputsplines = _isnucleon(target) ?
+                   cfg.inputsplines : get(free, probe, cfg.inputsplines))
+             for probe in cfg.probes for target in cfg.targets]
+    path = _mergeparts(install, cfg, _runparts(install, parts, jobs, dir), dir)
+    path === nothing &&
+        throw(ArgumentError("the event generator list \"$(cfg.generatorlist)\" has no " *
+                            "interactions for these probes and targets up to $(cfg.emax) GeV"))
+    return path
+end
+
+const FREE_NUCLEONS = [1000000010, 1000010010]      # neutron, proton
+
+_isnucleon(target) = Nucleus(target).A == 1
+
+# `cfg` for one probe, and one or more targets
+_part(cfg::SplineConfig, probes, targets; inputsplines = cfg.inputsplines) =
+    SplineConfig(; probes, targets, inputsplines, cfg.tune, cfg.emax, cfg.seed, cfg.nknots,
+                 cfg.generatorlist, cfg.output)
+
+# For each probe, the path of its free-nucleon splines, or `nothing` if it has none
+function _freenucleons(install, cfg, jobs, dir)
+    parts = [_part(cfg, probe, nucleon) for probe in cfg.probes for nucleon in FREE_NUCLEONS]
+    paths = _runparts(install, parts, jobs, dir)
+    return Dict{Int,Union{String,Nothing}}(
+        probe => _mergeparts(install, _part(cfg, probe, FREE_NUCLEONS),
+                             [path for (part, path) in zip(parts, paths)
+                              if only(part.probes) == probe], dir)
+        for probe in cfg.probes)
+end
+
+# The paths of the parts' splines, computed up to `jobs` at a time; `nothing` for a part
+# that has none. If some fail, the others are finished first
+function _runparts(install, parts, jobs, dir)
     results = asyncmap(part -> _trypart(install, part, dir), parts; ntasks = jobs)
     failures = filter(r -> r isa Exception, results)
     if !isempty(failures)
         length(parts) > 1 && @warn "$(length(failures)) of $(length(parts)) gmkspl runs " *
-                                   "failed. The others are in the cache: calling " *
-                                   "getsplines again only computes what's missing"
+                                    "failed. The others are in the cache: calling " *
+                                    "getsplines again only computes what's missing"
         throw(first(failures))
     end
-    paths = filter(!isnothing, results)
-    isempty(paths) &&
-        throw(ArgumentError("the event generator list \"$(cfg.generatorlist)\" has no " *
-                            "interactions for these probes and targets up to $(cfg.emax) GeV"))
-    length(parts) == 1 && return only(paths)      # stored already, under the same key
+    return results
+end
 
+# Merges the parts' splines into `cfg`'s, and stores them; `nothing` if there are none
+function _mergeparts(install, cfg, paths, dir)
+    paths = filter(!isnothing, paths)
+    isempty(paths) && return nothing
+    found = findsplines(cfg, install.version; dir)      # as when `cfg` is the only part
+    found === nothing || return found
     return mktempdir(dir) do tmp
         merged = mergesplines(paths, joinpath(tmp, "merged.xml"))
         storesplines(merged, cfg, install.version; dir)
     end
 end
-
-# One config for each probe and target of `cfg`, otherwise the same
-_parts(cfg::SplineConfig) =
-    [SplineConfig(; probes, targets, cfg.tune, cfg.emax, cfg.seed, cfg.nknots,
-                  cfg.generatorlist, cfg.inputsplines, cfg.output)
-     for probes in cfg.probes for targets in cfg.targets]
 
 # _getpart, returning a failure instead of throwing it: the other parts go on
 function _trypart(install, part, dir)
@@ -84,7 +125,7 @@ function _getpart(install, part, dir)
         only(part.probes) target = only(part.targets) workdir
     output = run!(install.backend, part; workdir)
     path = isempty(readsplinexml(output).splines) ? nothing :
-           storesplines(output, part, install.version; dir)
+        storesplines(output, part, install.version; dir)
     rm(workdir; recursive = true)
     return path
 end

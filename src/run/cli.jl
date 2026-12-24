@@ -20,7 +20,7 @@ function Base.Cmd(cfg::SplineConfig)
     # Optional options: an empty vector interpolated into a Cmd disappears
     knots = cfg.nknots === nothing ? String[] : ["-n", string(cfg.nknots)]
     input = cfg.inputsplines === nothing ? String[] :
-            ["--input-cross-sections", basename(cfg.inputsplines)]
+            ["--input-cross-sections", basename(cfg.inputsplines), "--no-copy"]
     return `gmkspl -p $(join(cfg.probes, ',')) -t $(join(cfg.targets, ',')) -e $(cfg.emax)
             $knots --tune $(cfg.tune) --event-generator-list $(cfg.generatorlist) $input
             --seed $(cfg.seed) -o $(cfg.output)`
