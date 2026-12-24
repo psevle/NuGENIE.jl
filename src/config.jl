@@ -15,8 +15,10 @@ abstract type AbstractConfig end
 """
     GenerationConfig(; probe, target, flux, tune, splines, nevents, seed,
                      generatorlist = "Default", runnumber = 0)
+    GenerationConfig(cfg; nevents, seed, runnumber)
 
-Everything `gevgen` needs to generate events; `Cmd(cfg)` gives its command.
+Everything `gevgen` needs to generate events; `Cmd(cfg)` gives its command. The second
+form is a copy of `cfg` with other numbers.
 
 | Keyword | Example | Meaning |
 |---|---|---|
@@ -60,13 +62,19 @@ struct GenerationConfig <: AbstractConfig
         code = _neutrino(probe)
         mix = TargetMix(target)
         tune = Tune(tune)
-        nevents >= 1 || throw(ArgumentError("nevents must be at least 1, got $nevents"))
-        _checkseed(seed)
-        runnumber >= 0 || throw(ArgumentError("runnumber can't be negative, got $runnumber"))
+        _checknumbers(nevents, seed, runnumber)
         isempty(generatorlist) && throw(ArgumentError("generatorlist can't be empty"))
         _checksplines(splines, code, mix, tune, flux)
         return new(code, mix, flux, tune, abspath(splines), nevents, seed, generatorlist,
                    runnumber)
+    end
+
+    # THe splines were checked for `cfg`, and reading a large file takes time: not again
+    function GenerationConfig(cfg::GenerationConfig; nevents::Integer = cfg.nevents,
+                              seed::Integer = cfg.seed, runnumber::Integer = cfg.runnumber)
+        _checknumbers(nevents, seed, runnumber)
+        return new(cfg.probe, cfg.target, cfg.flux, cfg.tune, cfg.splines, nevents, seed,
+                   cfg.generatorlist, runnumber)
     end
 end
 
@@ -230,6 +238,13 @@ function checkconfig(install::GENIEInstall, cfg::Union{GenerationConfig,SplineCo
 end
 
 checkconfig(::GENIEInstall, cfg::ConvertConfig) = cfg
+
+# THe numbers of a GenerationConfig
+function _checknumbers(nevents, seed, runnumber)
+    nevents >= 1 || throw(ArgumentError("nevents must be at least 1, got $nevents"))
+    _checkseed(seed)
+    runnumber >= 0 || throw(ArgumentError("runnumber can't be negative, got $runnumber"))
+end
 
 # A probe's PDG code, if it's a neutrino
 function _neutrino(probe)

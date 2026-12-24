@@ -39,9 +39,23 @@ splines and flux file (see [`NuGENIE.writeflux`](@ref)), and a
 be there already.
 """
 function writeinputs(cfg::GenerationConfig, workdir::AbstractString)
-    _copyinto(cfg.splines, workdir)
+    _linkinto(cfg.splines, workdir)
     writeflux(cfg.flux, workdir)
     return abspath(workdir)
+end
+
+# _copyinto for large files that are only read: a hard link, a second name for the same
+# file, takes no time or space. Where that's impossible (another disk), it's copied.
+function _linkinto(path, dir)
+    dest = joinpath(_checkdir(dir), basename(path))
+    ispath(dest) && return _copyinto(path, dir)
+    try
+        hardlink(realpath(path), dest)
+    catch err
+        err isa Base.IOError || rethrow()
+        _copyinto(path, dir)
+    end
+    return dest
 end
 
 function writeinputs(cfg::SplineConfig, workdir::AbstractString)

@@ -41,6 +41,7 @@ include("splines/merge.jl")
 include("splines/generate.jl")
 include("run/cli.jl")
 include("run/execute.jl")
+include("run/jobs.jl")
 
 # The public API is exported here, e.g.:
 export Nucleus, pdgcode, isnucleus
@@ -63,5 +64,6 @@ export GENIEInstall, hastune
 export GENIEError
 export GenerationConfig, SplineConfig, ConvertConfig
 export getsplines
+export GenieRun, generate, outputfiles
 
 end # module NuGENIE
