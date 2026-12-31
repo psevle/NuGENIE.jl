@@ -43,6 +43,39 @@
         @test err.tail == ["bye"]
     end
 
+    @testset "Stuck programs are stopped" begin
+        # Like gevgen below threshold: the same message, forever
+        cmd = `sh -c 'while true; do echo "No interaction could be selected"; sleep 0.001; done'`
+        seconds = @elapsed err = try
+            NuGENIE.run!(backend, cmd; workdir = dir, log = "stuck.log")
+        catch e
+            e
+        end
+        @test err isa GENIEError
+        @test err.exitcode == 143
+        @test occursin("below the threshold", err.hint)
+        @test seconds < 60
+
+        message = "No interaction could be selected\n"
+        @test NuGENIE._isstuck(message^100)
+        @test !NuGENIE._isstuck(message^50 * "an event\n"^1000)
+    end
+
+    @testset "Long logs and hints" begin
+        # Only the end of a long log is read
+        path = joinpath(dir, "long.log")
+        write(path, "start\n" * "x"^200_000 * "\nend\n")
+        text = NuGENIE._logend(path)
+        @test sizeof(text) == NuGENIE.LOG_TAIL_BYTES
+        @test endswith(text, "x\nend\n")
+
+        @test occursin("tune", NuGENIE._hint("FATAL : No valid tune directory associated", 69))
+        @test occursin("memory", NuGENIE._hint("", 137))
+        @test NuGENIE._hint("something else", 1) === nothing
+        err = GENIEError(`gevgen`, 137, "a.log", ["last words"], "a hint")
+        @test endswith(sprint(showerror, err), "\n    last words\nHint: a hint")
+    end
+
     @testset "Work folders" begin
         @test_throws ArgumentError NuGENIE.run!(backend, `true`;
                                                 workdir = joinpath(dir, "missing"), log = "x.log")
