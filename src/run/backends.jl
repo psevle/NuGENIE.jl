@@ -78,7 +78,7 @@ The command that runs `cmd` on `backend`, in the folder `workdir` if one is give
 | Backend | Result |
 |---|---|
 | `LocalBackend()` | `cmd` itself, run in `workdir` |
-| `ContainerBackend(image)` | `docker run --rm … image cmd`, with `workdir` mounted at `/work` in the container and the command run there |
+| `ContainerBackend(image)` | `docker run --rm --init … image cmd`, with `workdir` mounted at `/work` in the container and the command run there |
 
 In a container GENIE sees the work folder as `/work`, so paths in `cmd` should be
 relative to it. Only the words of `cmd` go into the container, not an environment
@@ -89,7 +89,7 @@ or folder set on it.
 julia> backend = ContainerBackend("nugenie/genie:3.08.00");
 
 julia> NuGENIE.command(backend, `genie-config --version`)
-`docker run --rm --platform linux/amd64 nugenie/genie:3.08.00 genie-config --version`
+`docker run --rm --init --platform linux/amd64 nugenie/genie:3.08.00 genie-config --version`
 ```
 """
 function command end
@@ -105,7 +105,8 @@ end
 
 function command(backend::ContainerBackend, cmd::Cmd;
                  workdir::Union{AbstractString,Nothing} = nothing)
-    options = ["--rm"]
+    # --init: without it GENIE ignores being told to stop, and goes on in the background
+    options = ["--rm", "--init"]
     if backend.platform !== nothing
         append!(options, ["--platform", backend.platform])
     end
