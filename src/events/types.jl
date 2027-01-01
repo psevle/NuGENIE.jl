@@ -138,9 +138,13 @@ end
 """
     readevents(rt::RooTrackerFile)
     readevents(path)
+    readevents(run::GenieRun)
 
 The events of a rootracker file, as [`Event`](@ref)s. Lazy: an event is read when
 a loop reaches it, and `collect(readevents(rt))` reads them all.
+
+A [`GenieRun`](@ref) gives the events of all its jobs, one job after the other. It must
+have been made with" `:rootracker` among its `formats`.
 """
 readevents(rt::RooTrackerFile) = (Event(rt, i) for i in 1:length(rt))
 readevents(path::AbstractString) = readevents(RooTrackerFile(path))

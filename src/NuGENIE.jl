@@ -42,6 +42,7 @@ include("splines/generate.jl")
 include("run/cli.jl")
 include("run/execute.jl")
 include("run/jobs.jl")
+include("run/provenance.jl")
 
 # The public API is exported here, e.g.:
 export Nucleus, pdgcode, isnucleus

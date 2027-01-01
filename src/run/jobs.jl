@@ -33,7 +33,8 @@ end
              formats = [:gst]) -> GenieRun
 
 Generates `cfg`'s events witn `install`'s `gevgen` in the folder `dir`, which must be
-new or empty, and converts them to `formats` (see [`ConvertConfig`](@ref)).
+new or empty, and converts them to `formats` (see [`ConvertConfig`](@ref)). How they
+were made is recorded there, in `run.toml` (see [`NuGENIE.runrecord`](@ref)).
 
 The events are split over `jobs` rins of `gevgen`, all t at the same time. The first has
 `cfg`'s seed and run number; the other have seeds derived from it, and the next run
@@ -41,6 +42,9 @@ numbers. So the same `cfg` and `jobs` always give the same events, but another n
 `jobs` gives other, equally good, events.
 
 If a job fails, the others are finished first, and all the files are kept.
+Calling `generate` again with the same `cfg`, `jobs`, and `dir` goes on with an interrupted
+or failed run: finished jobs are kept, the others start afresh. With other `formats`, it
+converts the events to those too.
 
 # Examples
 ```julia
@@ -55,10 +59,9 @@ function generate(install::GENIEInstall, cfg::GenerationConfig, dir::AbstractStr
     checkconfig(install, cfg)
     configs = _split(cfg, jobs)
     foreach(format -> ConvertConfig(cfg; format), formats)      # an unknown one throw now
-    isempty(readdir(mkpath(dir))) ||
-        throw(ArgumentError("the folder $dir isn't empty: give each run a new one"))
 
     run = GenieRun(abspath(dir), cfg, configs, collect(Symbol, formats))
+    _openrun(install, run)
     results = asyncmap(eachindex(configs); ntasks = jobs) do job
         try
             _runjob(install, run, job)
@@ -92,14 +95,30 @@ function outputfiles(run::GenieRun, format::Symbol = :ghep)
     end
 end
 
+readevents(run::GenieRun) = Iterators.flatten(readevents(path) for path in outputfiles(run, :rootracker))
 _jobdir(run::GenieRun, job) = joinpath(run.dir, "job_$job")
 
+# Does what's left of a job: all of it, only conversions, or nothing
 function _runjob(install, run, job)
     cfg = run.jobs[job]
-    workdir = mkdir(_jobdir(run, job))
-    run!(install.backend, cfg; workdir)
+    workdir = _jobdir(run, job)
+    recordpath = joinpath(workdir, JOB_RECORD)
+    if isfile(recordpath)
+        record = TOML.parsefile(recordpath)
+    else
+        rm(workdir; recursive = true, force = true)     # What an unfinished job left
+        mkdir(workdir)
+        seconds = @elapsed run!(install.backend, cfg; workdir)
+        record = Dict{String,Any}("finished" => now(UTC), "seconds" => round(seconds; digits = 1),
+                                  "converted" => String[])
+        _writetoml(recordpath, record)
+    end
+    converted = Vector{String}(record["converted"])
     for format in run.formats
+        string(format) in converted && continue
         run!(install.backend, ConvertConfig(cfg; format); workdir, log = "gntpc_$format.log")
+        record["converted"] = push!(converted, string(format))
+        _writetoml(recordpath, record)
     end
     return nothing
 end
