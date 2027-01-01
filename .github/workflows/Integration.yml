@@ -1,50 +1,50 @@
 name: Integration
 
 # The tests that run the real GENIE, in its container. They take longer than the others,
-# so they run every noght instead of at every push.
+# so they run every night instead of at every push.
 on:
   schedule:
     - cron: '23 3 * * *'      # every night at 03:23 UTC
   workflow_dispatch:          # and with the "Run workflow" button in the Actions tabs
   pull_request:               # and when a pull request changes what only they test
     paths:
-      - 'containers/**/'
+      - 'containers/**'
       - 'test/integration/**'
       - ".github/workflows/Integration.yml"
 
-  concurrency:
-    group: ${{ github.workflow }}-${{ github.ref }}
-    cancel-in-progress: true
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
-  jobs:
-    integration:
-      name: GENIE in its container
-      runs-on: ubuntu-latest
-      timeout-minutes: 120        # building the image takes long; the tests a few minutes
-      permissions:
-        actions: write            # julia-actions/cache prunes old caches
-        contents: read
-      steps:
-        - uses: actions/checkout@v7
+jobs:
+  integration:
+    name: GENIE in its container
+    runs-on: ubuntu-latest
+    timeout-minutes: 120        # building the image takes long; the tests a few minutes
+    permissions:
+      actions: write            # julia-actions/cache prunes old caches
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
 
-        # The image isn't published, so it's built here. Each of its layers is kept in
-        # GitHub's cache: the next night, only what has changed is built again.
-        - uses: docker/setup-buildx-action@v4
-        - name: Build the GENIE image
-          uses: docker/build-push-action@v7
-          with:
-            context: containers
-            platforms: linux/amd64
-            tags: nugenie/genie:3.08.00
-            load: true            # into Docker, where the tests look for it
-            cache-from: type=gha
-            cache-to: type=gha,mode=max
+      # The image isn't published, so it's built here. Each of its layers is kept in
+      # GitHub's cache: the next night, only what has changed is built again.
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the GENIE image
+        uses: docker/build-push-action@v7
+        with:
+          context: containers
+          platforms: linux/amd64
+          tags: nugenie/genie:3.08.00
+          load: true            # into Docker, where the tests look for it
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
-        - uses: julia-actions/setup-julia@v3
-          with:
-            version: '1'
-        - uses: julia-actions/cache@v3
-        - uses: julia-actions/julia-buildpkg@v1
-        - uses: julia-actions/julia-runtest@v1
-          env:
-            NUGENIE_INTEGRATION: '1'
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        env:
+          NUGENIE_INTEGRATION: '1'
